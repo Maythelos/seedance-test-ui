@@ -1,0 +1,1681 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seedance API 测试工具</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel2: #1e222b; --border: #2a2f3a;
+    --text: #e6e8eb; --muted: #8b93a4; --accent: #4c8dff; --accent2: #6f5cff;
+    --green: #3fb950; --yellow: #d29922; --red: #f85149; --cyan: #39c5cf;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  /* color-scheme: dark 让 input/select/datalist 等原生控件下拉走深色主题（否则白色弹层与主题不符） */
+  :root { color-scheme: dark; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text); font-size: 14px; }
+  header { background: linear-gradient(90deg, #1a1d26, #20242f); border-bottom: 1px solid var(--border);
+    padding: 10px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; white-space: nowrap; }
+  header .cfg { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex: 1; }
+  label { color: var(--muted); font-size: 12px; }
+  input, select, textarea, button { font-family: inherit; font-size: 13px; }
+  input[type=text], input[type=password], select, textarea {
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    padding: 5px 8px; border-radius: 5px; outline: none; }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  input[type=text], input[type=password] { width: 200px; }
+  textarea { width: 100%; resize: vertical; font-family: var(--mono); }
+  button { background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    padding: 5px 12px; border-radius: 5px; cursor: pointer; transition: .15s; }
+  button:hover { border-color: var(--accent); background: #252a36; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #5e9aff; }
+  button.danger { color: var(--red); }
+  button.danger:hover { border-color: var(--red); background: #2a2020; }
+  button.sm { padding: 2px 8px; font-size: 12px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
+  .seg button { border: none; border-radius: 0; background: var(--bg); padding: 5px 12px; }
+  .seg button.active { background: var(--accent); color: #fff; }
+  nav { display: flex; gap: 2px; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
+  nav button { background: transparent; border: none; border-bottom: 2px solid transparent;
+    padding: 10px 14px; border-radius: 0; color: var(--muted); }
+  nav button.active { color: var(--text); border-bottom-color: var(--accent); }
+  main { padding: 16px; margin: 0; }
+  .tab { display: none; } .tab.active { display: block; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 14px; margin-bottom: 14px; }
+  .card h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid3 { display: grid; grid-template-columns: 280px 1fr; gap: 14px; }
+  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .row label { min-width: 70px; }
+  .req-panel { background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+    padding: 10px; margin-top: 10px; font-family: var(--mono); font-size: 12px; }
+  .req-line { color: var(--cyan); margin-bottom: 2px; }
+  .req-line .m { color: var(--yellow); } .req-line .u { color: var(--accent); }
+  .req-headers { color: var(--muted); white-space: pre-wrap; margin: 4px 0; }
+  .req-body { color: var(--text); white-space: pre-wrap; word-break: break-all; max-height: 200px; overflow: auto; }
+  .resp-status { display: inline-block; padding: 1px 8px; border-radius: 4px; font-weight: 600; font-size: 12px; }
+  .s2 { background: #1a3a26; color: var(--green); } .s4 { background: #3a3018; color: var(--yellow); }
+  .s5 { background: #3a201c; color: var(--red); } .sother { background: var(--panel2); color: var(--muted); }
+  .resp-body { white-space: pre-wrap; word-break: break-all; max-height: 400px; overflow: auto; margin-top: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  tr:hover td { background: var(--panel2); }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 11px; font-weight: 500; }
+  .b-pending { background: #322f1a; color: var(--yellow); }
+  .b-processing { background: #1a2a3a; color: var(--cyan); }
+  .b-succeeded { background: #1a3a26; color: var(--green); }
+  .b-failed { background: #3a201c; color: var(--red); }
+  .b-other { background: var(--panel2); color: var(--muted); }
+  .badge.active { background: #1a3a26; color: var(--green); }
+  .badge.processing { background: #322f1a; color: var(--yellow); }
+  .badge.failed { background: #3a201c; color: var(--red); }
+  .muted { color: var(--muted); } .small { font-size: 12px; }
+  .alert { background: #3a201c; border: 1px solid var(--red); color: var(--red);
+    padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; }
+  .ok { background: #1a3a26; border-color: var(--green); color: var(--green); }
+  .grp-item { padding: 8px; border-radius: 5px; cursor: pointer; border: 1px solid transparent; }
+  .grp-item:hover { background: var(--panel2); }
+  .grp-item.sel { background: var(--panel2); border-color: var(--accent); }
+  .grp-item .nm { font-weight: 500; } .grp-item .id { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+  .video-wrap { margin-top: 6px; }
+  video { max-width: 100%; border-radius: 6px; }
+  .opts { display: flex; gap: 6px; flex-wrap: wrap; }
+  /* 任务记录卡片 */
+  .task-cards { display: flex; flex-direction: column; gap: 8px; }
+  .task-card { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; }
+  .task-card-head { display: flex; flex-direction: column; gap: 2px; }
+  .task-card-head .updated { color: var(--muted); font-size: 11px; }
+  .task-card-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .task-card-main .tid { font-family: var(--mono); }
+  .task-card .tprompt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 6px 0; }
+  .task-card-ops { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-start; margin-top: 4px; }
+  /* 有视频：左右结构——左侧信息+操作按钮，右侧视频独占 */
+  .task-card.has-video { display: flex; flex-direction: row; align-items: stretch; gap: 12px; }
+  .task-card.has-video .task-card-left { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .task-card.has-video .task-card-ops { margin-top: auto; }
+  .task-card.has-video .task-card-right { flex: 0 0 auto; display: flex; align-items: center; }
+  .task-card.has-video .task-card-right video { max-width: 320px; max-height: 200px; border-radius: 6px; }
+  /* ark-native content 条目卡片：类型+输入+删除单行 */
+  .ark-item { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+  .ark-item .ark-ctype { width: 120px; flex: 0 0 auto; }
+  .ark-item .ark-cval { flex: 1; min-width: 0; width: auto; }
+  .ark-item > button { flex: 0 0 auto; }
+  .ark-item .ark-crole { flex: 0 0 auto; }
+  .ark-item .tip { flex: 0 0 auto; }
+  /* 配置集卡片：扑克牌竖版，一行 3 个，窄屏自适应 */
+  .profile-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  @media (max-width: 1100px) { .profile-cards { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 720px) { .profile-cards { grid-template-columns: 1fr; } }
+  .profile-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 14px; cursor: pointer; display: flex; flex-direction: column; gap: 10px; transition: .12s; font-size: 13px; }
+  .profile-card:hover { border-color: var(--accent); }
+  .profile-card.sel { border-color: var(--accent); background: #16202c; }
+  .profile-card .pc-head { display: flex; align-items: center; gap: 8px; }
+  .profile-card .pc-head .nm { font-weight: 600; font-size: 15px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .profile-card .pc-section { border-top: 1px solid var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+  .profile-card .pc-line { display: flex; gap: 8px; font-size: 13px; align-items: baseline; }
+  .profile-card .pc-k { color: var(--muted); flex: 0 0 76px; }
+  .profile-card .pc-v { word-break: break-all; min-width: 0; flex: 1; }
+  .profile-card .pc-v.mono { font-family: var(--mono); }
+  .profile-card .pc-ops { display: flex; gap: 6px; margin-top: auto; }
+  .profile-card.profile-add { justify-content: center; align-items: center; border-style: dashed; min-height: 140px; color: var(--muted); text-align: center; }
+  .profile-card.profile-add:hover { border-color: var(--accent); color: var(--accent); }
+  .profile-card.profile-add .plus { font-size: 42px; font-weight: 300; line-height: 1; margin-bottom: 4px; }
+  details summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
+  .copy-btn { float: right; }
+  .hidden { display: none !important; }
+  a { color: var(--accent); }
+  /* 字段说明 tooltip：label 旁的 ? 小标，hover/focus 显示气泡 */
+  .tip { display: inline-flex; align-items: center; justify-content: center;
+    width: 13px; height: 13px; margin-left: 3px; border-radius: 50%;
+    background: var(--panel2); border: 1px solid var(--border); color: var(--muted);
+    font-size: 9px; font-weight: 700; cursor: help; vertical-align: middle;
+    position: relative; font-family: sans-serif; }
+  .tip:hover, .tip:focus { border-color: var(--accent); color: var(--accent); outline: none; }
+  .tip::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%;
+    transform: translateX(-50%); background: #0a0c10; color: var(--text); border: 1px solid var(--border);
+    padding: 6px 9px; border-radius: 5px; font-size: 11px; font-weight: 400; line-height: 1.5;
+    white-space: normal; width: max-content; max-width: 280px; z-index: 100; opacity: 0;
+    pointer-events: none; transition: opacity .12s; box-shadow: 0 4px 12px rgba(0,0,0,.5); }
+  .tip:hover::after, .tip:focus::after { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎬 Seedance API 测试工具</h1>
+  <div class="cfg">
+    <span id="dispName" class="small" style="font-weight:600"></span>
+    <span id="dispRemark" class="muted small"></span>
+    <span class="muted small" style="margin-left:12px">Base</span> <span id="dispBaseUrl" class="small" style="font-family:var(--mono)"></span>
+    <span class="muted small" style="margin-left:12px">鉴权</span> <span id="dispAuth" class="badge b-other"></span>
+    <span id="dispCred" class="muted small" style="margin-left:12px"></span>
+    <button id="editCfgBtn" class="sm" style="margin-left:auto">编辑配置</button>
+  </div>
+</header>
+
+<div id="signAlert"></div>
+
+<nav>
+  <button data-tab="video" class="active">视频生成</button>
+  <button data-tab="asset">素材管理</button>
+  <button data-tab="log">请求记录</button>
+  <button data-tab="config">配置</button>
+</nav>
+
+<main>
+  <!-- ===================== 视频生成 Tab ===================== -->
+  <div class="tab active" id="tab-video">
+    <div class="grid2">
+      <div>
+        <div class="card">
+          <h2>提交生成任务</h2>
+          <div class="row">
+            <label>接口</label>
+            <div class="seg" id="videoApiSeg">
+              <button data-api="openai" class="active">openai</button>
+              <button data-api="arknative">arknative</button>
+            </div>
+          </div>
+          <div id="openaiForm">
+            <div class="row"><label>Model<span class="tip" data-tip="doubao-seedance 模型。lite-t2v=文生视频，lite-i2v=图生视频，pro/2.0=高画质。可从下拉选预设，也可自由输入任意模型名。" tabindex="0">?</span></label>
+              <input type="text" id="model" list="seedanceModels" placeholder="选择或输入模型名" style="width:260px">
+              <datalist id="seedanceModels"></datalist></div>
+            <div class="row"><label>Prompt<span class="tip" data-tip="文本提示词，描述要生成的视频内容。" tabindex="0">?</span></label>
+              <textarea id="prompt" rows="2" placeholder="文本提示词"></textarea></div>
+            <div class="row"><label>Image URL<span class="tip" data-tip="图生视频的首帧图。留空=文生视频。支持公网 URL 或 asset://<asset-id> 引用素材库资产。" tabindex="0">?</span></label>
+              <input type="text" id="image" placeholder="https://... 或 asset://<asset-id>（图生视频）" style="width:100%">
+              <span class="muted small">留空=文生视频；asset:// 引用素材库资产</span></div>
+            <div class="row"><label>Images<span class="tip" data-tip="多图（逗号分隔），覆盖 Image 字段。多帧参考。" tabindex="0">?</span></label>
+              <input type="text" id="images" placeholder="多图逗号分隔（覆盖 Image）" style="width:100%"></div>
+            <div class="row"><label>Seconds<span class="tip" data-tip="视频时长（秒）。平台用 MaxTaskDurationSeconds（3600）限界。" tabindex="0">?</span></label>
+              <input type="text" id="seconds" placeholder="时长(秒)" style="width:80px"></div>
+            <div class="row"><label>Metadata<span class="tip" data-tip="透传给上游 doubao 的字段（resolution/ratio/duration/seed/camera_fixed/watermark/generate_audio/service_tier/callback_url/safety_identifier/priority/execution_expires_after/content[] 等）。优先级低于顶层 image/images/seconds/prompt。" tabindex="0">?</span></label>
+              <textarea id="metadata" rows="3" placeholder='{"resolution":"1080p","ratio":"16:9"} （可选）'></textarea></div>
+          </div>
+          <div id="arkForm" class="hidden">
+            <div class="row"><label>Model<span class="tip" data-tip="必填。预设为白名单内 6 个 seedance 模型；也可自由输入其他模型名测试，但不在白名单会 400 model_not_supported。" tabindex="0">?</span></label>
+              <input type="text" id="arkModel" list="seedanceModels" placeholder="选择或输入模型名" style="width:260px"></div>
+            <div class="row"><label>Content<span class="tip" data-tip="多模态输入数组，按顺序透传上游。type=text/image_url/video_url/audio_url。图生视频把 image_url 放前面，text 放后面。参考视频模式（video_url+text）需给该 video 条目设 role=reference_video，否则上游报 reference media mode requires video role to be reference_video。" tabindex="0">?</span></label>
+              <span class="muted small">content 条目（type + url/text），按顺序透传上游</span>
+              <button class="sm" id="arkAddText">+ 文本</button>
+              <button class="sm" id="arkAddImg">+ 图片</button>
+              <button class="sm" id="arkAddVideo">+ 视频</button>
+              <button class="sm" id="arkAddAudio">+ 音频</button>
+            </div>
+            <div id="arkContent" style="margin-left:70px;margin-bottom:6px"></div>
+            <div class="row"><label>Resolution<span class="tip" data-tip="输出分辨率，影响计费档：480p/720p 基准档，1080p 档，4k 档。仅 2.0 系列有倍率。" tabindex="0">?</span></label>
+              <select id="arkResolution">
+                <option value="">默认</option>
+                <option>480p</option><option>720p</option>
+                <option>1080p</option><option>4k</option></select>
+              <label style="margin-left:12px">Ratio<span class="tip" data-tip="输出宽高比，如 16:9 / 9:16 / 1:1。" tabindex="0">?</span></label>
+              <select id="arkRatio">
+                <option value="">默认</option>
+                <option>16:9</option><option>9:16</option>
+                <option>1:1</option><option>4:3</option><option>3:4</option></select></div>
+            <div class="row"><label>Duration<span class="tip" data-tip="视频时长（秒），钳至上限 3600。duration 与 frames 只能传一个。" tabindex="0">?</span></label>
+              <input type="text" id="arkDuration" placeholder="秒（如 5）" style="width:80px">
+              <label style="margin-left:12px">Seed<span class="tip" data-tip="随机种子，用于结果可复现。" tabindex="0">?</span></label>
+              <input type="text" id="arkSeed" placeholder="可选" style="width:100px">
+              <label style="margin-left:12px">Frames<span class="tip" data-tip="生成帧数。指定 frames 则不返回 duration。" tabindex="0">?</span></label>
+              <input type="text" id="arkFrames" placeholder="可选" style="width:80px"></div>
+            <div class="row"><label>开关项<span class="tip" data-tip="布尔字段，勾选=传 true，不勾=不传（omitempty）。显式 false 需走原始 JSON 覆盖。" tabindex="0">?</span></label>
+              <label><input type="checkbox" id="arkWatermark"> 水印<span class="tip" data-tip="watermark：是否在生成视频添加水印。" tabindex="0">?</span></label>
+              <label style="margin-left:8px"><input type="checkbox" id="arkCameraFixed"> 镜头固定<span class="tip" data-tip="camera_fixed：是否固定镜头不运镜。" tabindex="0">?</span></label>
+              <label style="margin-left:8px"><input type="checkbox" id="arkGenAudio"> 生成音频<span class="tip" data-tip="generate_audio：是否生成与画面同步的音频（2.5/2.0系列/1.5 Pro 支持）。" tabindex="0">?</span></label>
+              <label style="margin-left:8px"><input type="checkbox" id="arkReturnLast"> 返回末帧<span class="tip" data-tip="return_last_frame：返回视频最后一帧，用于多段续写。" tabindex="0">?</span></label>
+              <label style="margin-left:8px"><input type="checkbox" id="arkDraft"> 草稿<span class="tip" data-tip="draft：草稿模式。⚠ 仅 doubao-seedance-1-5-pro-251215 支持；其他模型（尤其 i2v）上游会拒绝 'draft is not supported ... must be empty'，须关闭。" tabindex="0">?</span></label></div>
+            <div class="row"><label>Callback<span class="tip" data-tip="callback_url，任务完成后回调地址。" tabindex="0">?</span></label>
+              <input type="text" id="arkCallbackUrl" placeholder="callback_url（可选）" style="width:100%">
+              <label style="margin-left:12px">ServiceTier<span class="tip" data-tip="服务档位：default(在线)/flex(离线)。" tabindex="0">?</span></label>
+              <input type="text" id="arkServiceTier" placeholder="可选" style="width:80px"></div>
+            <div class="row"><label>SafetyId<span class="tip" data-tip="safety_identifier，终端用户唯一标识，用于内容安全溯源。创建时设则查询原样返回。" tabindex="0">?</span></label>
+              <input type="text" id="arkSafetyId" placeholder="safety_identifier 终端用户标识（可选）" style="width:100%">
+              <label style="margin-left:12px">Priority<span class="tip" data-tip="priority，任务优先级，值越大越优先。" tabindex="0">?</span></label>
+              <input type="text" id="arkPriority" placeholder="整数" style="width:80px">
+              <label style="margin-left:12px">Expires<span class="tip" data-tip="execution_expires_after，任务超时阈值（秒），超时自动终止并标记 expired。" tabindex="0">?</span></label>
+              <input type="text" id="arkExpiresAfter" placeholder="超时秒" style="width:80px"></div>
+            <details style="margin-top:6px">
+              <summary class="small muted">原始 JSON 覆盖（填此项则忽略上方表单）</summary>
+              <textarea id="arkBody" rows="10" style="font-family:var(--mono);margin-top:4px"></textarea>
+            </details>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <label>&nbsp;</label>
+            <button id="submitTaskBtn" class="primary">提交任务</button>
+            <label style="margin-left:12px">自动轮询<span class="tip" data-tip="提交后自动轮询任务状态直到终态。间隔秒 × 次数。" tabindex="0">?</span></label>
+            <input type="text" id="pollInterval" value="10" style="width:50px">秒 ×
+            <input type="text" id="pollMax" value="60" style="width:50px">次
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>最近请求/响应</h2>
+          <div id="lastReqResp"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>单任务查询 / 取消</h2>
+          <div class="row"><label>Task ID<span class="tip" data-tip="任务 ID。按右侧所选接口查询：task_ 本地 id 两条都支持，cgt- 上游 id 只能走 arknative。" tabindex="0">?</span></label>
+            <input type="text" id="singleTaskId" placeholder="task_xxx 或 cgt-xxx 上游 id" style="width:260px">
+            <div class="seg" id="fetchApiSeg">
+              <button data-fetchapi="openai" class="active">openai</button>
+              <button data-fetchapi="arknative">arknative</button>
+            </div>
+            <button id="fetchTaskBtn">查询</button>
+            <button id="cancelTaskBtn" class="danger">取消(DELETE)</button>
+          </div>
+          <div id="singleTaskPanel"></div>
+        </div>
+        <div class="card">
+          <h2>任务记录（本地）
+            <button id="clearTasksBtn" class="sm danger copy-btn">清空</button>
+          </h2>
+          <div class="row" style="margin-bottom:6px">
+            <label>状态<span class="tip" data-tip="按本地记录的状态筛选。cancelled/expired 归入 failed。" tabindex="0">?</span></label>
+            <select id="localStatusFilter"><option value="">全部</option>
+              <option>queued</option><option>processing</option>
+              <option>succeeded</option><option>failed</option></select>
+            <input type="text" id="localIdFilter" placeholder="按 ID / prompt 搜索" style="width:200px">
+            <span class="muted small">本地保存提交/查询记录；上游已无列表接口</span>
+          </div>
+          <div class="row">
+            <button id="listTasksBtn" class="primary">刷新状态</button>
+            <button id="pollListBtn">轮询刷新</button>
+            <span id="listInfo" class="muted small"></span>
+          </div>
+          <div style="overflow:auto">
+            <div id="taskCardList" class="task-cards"></div>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <label>每页</label>
+            <select id="localPageSize"><option>5</option><option>10</option><option>20</option><option>50</option></select>
+            <button class="sm" id="localPrevBtn">‹ 上一页</button>
+            <span id="localPageInfo" class="muted small"></span>
+            <button class="sm" id="localNextBtn">下一页 ›</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 素材管理 Tab ===================== -->
+  <div class="tab" id="tab-asset">
+    <div class="grid3">
+      <div class="card">
+        <h2>素材组
+          <button id="newGroupBtn" class="sm primary copy-btn">+ 建组</button>
+        </h2>
+        <div id="groupList" class="muted small">点击下方刷新…</div>
+        <div class="row" style="margin-top:8px"><button id="listGroupsBtn" class="sm">刷新组</button></div>
+      </div>
+      <div class="card">
+        <h2>素材 <span id="assetGrpLabel" class="muted small"></span>
+          <button id="newAssetBtn" class="sm primary copy-btn">+ 建素材</button>
+        </h2>
+        <div class="row"><button id="listAssetsBtn" class="sm">刷新素材</button>
+          <span id="assetInfo" class="muted small"></span></div>
+        <div style="overflow:auto">
+          <table id="assetTable"><thead><tr>
+            <th>Name</th><th>Type</th><th>Status</th><th>ID</th><th>操作</th>
+          </tr></thead><tbody></tbody></table>
+        </div>
+        <div id="assetDetail" style="margin-top:10px"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>最近请求/响应</h2>
+      <div id="assetReqResp"></div>
+    </div>
+  </div>
+
+  <!-- ===================== 请求记录（审计）Tab ===================== -->
+  <div class="tab" id="tab-log">
+    <div class="card">
+      <h2>请求记录（本地审计）<span class="muted small" style="float:right;font-weight:400">localStorage，上限 200 条；每次请求自动落库</span></h2>
+      <div class="row" style="margin-bottom:6px">
+        <label><input type="checkbox" id="logPollingChk"> 含轮询</label>
+        <select id="logMethodFilter"><option value="">全部方法</option><option>GET</option><option>POST</option><option>DELETE</option></select>
+        <select id="logStatusFilter"><option value="">全部状态</option><option value="2">2xx</option><option value="4">4xx</option><option value="5">5xx</option><option value="err">网络错误</option></select>
+        <input type="text" id="logKwFilter" placeholder="按 URL / body 关键字" style="width:240px">
+        <button id="logExportBtn" class="sm">导出JSON</button>
+        <button id="logClearBtn" class="sm danger">清空</button>
+        <span id="logInfo" class="muted small"></span>
+      </div>
+      <div style="overflow:auto;max-height:380px">
+        <table id="logTable"><thead><tr>
+          <th>时间</th><th>方法</th><th>状态</th><th>耗时</th><th>分类</th><th>URL</th><th>操作</th>
+        </tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+    <div class="card">
+      <h2>请求详情 <span id="logDetailLabel" class="muted small"></span></h2>
+      <div id="logDetail" class="muted small">点上行「详情」查看完整请求头/请求体/响应体</div>
+    </div>
+  </div>
+
+  <!-- ===================== 配置 Tab ===================== -->
+  <div class="tab" id="tab-config">
+    <div class="card">
+      <h2>配置集 <span class="muted small" style="float:right;font-weight:400">点卡片切换；末尾 + 卡片新增；编辑弹框</span></h2>
+      <div class="row" style="margin-bottom:6px">
+        <button id="importBtn" class="sm">导入 param.json</button>
+        <button id="profileImportBtn" class="sm">导入JSON</button>
+        <span class="muted small">点卡片切换当前配置；编辑/新增弹框</span>
+        <span id="profileInfo" class="muted small" style="margin-left:auto"></span>
+      </div>
+      <div id="profileList" class="profile-cards"></div>
+    </div>
+    <div class="card hidden">
+      <h2>连接配置 <span class="muted small" style="float:right;font-weight:400">存 localStorage；顶部只读显示，改这里保存后生效</span></h2>
+      <div class="row"><label style="min-width:80px">Base URL<span class="tip" data-tip="feige-token-backend 服务地址，如 http://192.168.1.19:3001。不要填火山上游（ai-gateway.baidubce.com）。" tabindex="0">?</span></label>
+        <input type="text" id="baseUrl" placeholder="http://192.168.1.19:3001" style="width:100%"></div>
+      <div class="row"><label style="min-width:80px">鉴权<span class="tip" data-tip="Bearer：用平台令牌（sk-xxx），覆盖视频生成+素材全部接口。AK/SK：火山 V4 签名，仅素材 ark-compat 接口。" tabindex="0">?</span></label>
+        <div class="seg" id="authSeg">
+          <button data-auth="bearer" class="active">Bearer</button>
+          <button data-auth="aksk">AK/SK</button>
+        </div></div>
+      <div id="bearerCfg" class="row"><label style="min-width:80px">Token<span class="tip" data-tip="平台令牌 key。可直接粘贴 sk-xxx（自动去前缀）。ark-compat 的 Bearer 路径不去前缀，故此处统一去掉。" tabindex="0">?</span></label>
+        <input type="text" id="bearerToken" placeholder="sk-xxx 令牌（可直接粘贴，自动去前缀）" style="width:100%"></div>
+      <div id="akskCfg" class="row hidden"><label style="min-width:80px">AK<span class="tip" data-tip="平台发给用户的火山 AccessKey（ark_credentials 表），用于 AK/SK 签名验签。" tabindex="0">?</span></label><input type="text" id="ak" style="width:240px">
+        <label style="min-width:40px">SK<span class="tip" data-tip="平台发给用户的火山 SecretKey，浏览器内用 Web Crypto 生成 V4 签名，不外发。" tabindex="0">?</span></label><input type="text" id="sk" style="width:240px"></div>
+      <div class="row" style="margin-top:8px">
+        <button id="saveBtn" class="sm primary">保存</button>
+        <span id="cfgInfo" class="muted small"></span>
+      </div>
+    </div>
+    <div class="card hidden">
+      <h2>接口地址配置 <span class="muted small" style="float:right;font-weight:400">存 localStorage；填路径用顶部 Base URL，填 http 开头全地址则独立</span></h2>
+      <div class="muted small" style="margin:4px 0">OpenAI 兼容</div>
+      <div class="row"><label style="min-width:120px">提交 POST<span class="tip" data-tip="POST 提交视频生成任务。默认 /v1/video/generations" tabindex="0">?</span></label><input type="text" id="ep_openaiSubmit" style="width:100%"></div>
+      <div class="row"><label style="min-width:120px">查询 GET</label><input type="text" id="ep_openaiFetch" style="width:100%"></div>
+      <div class="muted small" style="margin:8px 0 4px">ark-native</div>
+      <div class="row"><label style="min-width:120px">提交 POST</label><input type="text" id="ep_arknativeSubmit" style="width:100%"></div>
+      <div class="row"><label style="min-width:120px">查询 GET</label><input type="text" id="ep_arknativeFetch" style="width:100%"></div>
+      <div class="row"><label style="min-width:120px">取消 DELETE</label><input type="text" id="ep_arknativeDelete" style="width:100%"></div>
+      <div class="muted small" style="margin:8px 0 4px">素材</div>
+      <div class="row"><label style="min-width:120px">ark-compat</label><input type="text" id="ep_arkCompat" style="width:100%"></div>
+      <div class="row" style="margin-top:10px">
+        <button id="epSaveBtn" class="primary">保存</button>
+        <button id="epResetBtn" class="sm">恢复默认</button>
+        <span id="epInfo" class="muted small"></span>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- 建组/建素材 模态 -->
+<div id="modal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50">
+  <div class="card" style="width:460px;max-width:92vw" id="modalCard"></div>
+</div>
+
+<script>
+"use strict";
+// ===================== 常量 =====================
+const SEEDANCE_MODELS = [
+  "doubao-seedance-1-0-pro-250528",
+  "doubao-seedance-1-0-lite-t2v",
+  "doubao-seedance-1-0-lite-i2v",
+  "doubao-seedance-1-5-pro-251215",
+  "doubao-seedance-2-0-260128",
+  "doubao-seedance-2-0-fast-260128",
+  "doubao-seedance-2-0",
+];
+const REGION = "cn-beijing", SERVICE = "ark", VERSION = "2024-01-01";
+// 接口地址默认值（可在「配置」Tab 改，存 localStorage）；http 开头为全地址，其余为相对 Base URL 的路径
+const DEFAULT_ENDPOINTS = {
+  openaiSubmit: "/v1/video/generations",
+  openaiFetch: "/v1/video/generations",
+  arknativeSubmit: "/seedance/api/v3/contents/generations/tasks",
+  arknativeFetch: "/seedance/api/v3/contents/generations/tasks",
+  arknativeDelete: "/seedance/api/v3/contents/generations/tasks",
+  arkCompat: "/api/ark/v1/",
+};
+function loadEndpoints() {
+  try { return Object.assign({}, DEFAULT_ENDPOINTS, JSON.parse(localStorage.getItem("seedanceUiEndpoints") || "{}")); }
+  catch { return { ...DEFAULT_ENDPOINTS }; }
+}
+// ep(name): 每次调用读配置；http 开头直接用，否则拼 Base URL
+function ep(name) {
+  const p = getActiveProfile();
+  const v = (p.endpoints || {})[name] ?? DEFAULT_ENDPOINTS[name] ?? "";
+  return /^https?:\/\//i.test(v) ? v : getBaseUrl() + v;
+}
+function applyEndpointsToForm() {
+  const p = getActiveProfile();
+  const c = Object.assign({}, DEFAULT_ENDPOINTS, p.endpoints || {});
+  for (const k of Object.keys(DEFAULT_ENDPOINTS)) { const el = $("ep_" + k); if (el) el.value = c[k] ?? DEFAULT_ENDPOINTS[k]; }
+}
+function flashEp(msg) { const e = $("epInfo"); if (e) e.textContent = msg; }
+
+// golden signature 自检基准（ak=ak-test/sk=sk-test/body={"Id":"x"}/url=GetAsset/固定 xDate）
+const GOLDEN = {
+  ak: "ak-test", sk: "sk-test",
+  method: "POST",
+  url: "https://ark.cn-beijing.volcengineapi.com/?Action=GetAsset&Version=2024-01-01",
+  body: '{"Id":"x"}',
+  xDate: "20260101T000000Z",
+  payloadHash: "f71052e3bd0e95c39b14d91f4cb31575cd7f75bd502dc2be633c97d7769efec4",
+  signature: "701ac6e42e9d948225b3696b9315689ccf3769a9ed93739a907eefa59bb7419e",
+};
+
+// ===================== 工具 =====================
+const $ = (id) => document.getElementById(id);
+const enc = encodeURIComponent;
+const te = new TextEncoder();
+function fmtNow() { return new Date().toLocaleTimeString(); }
+function prettyJson(s) {
+  if (!s) return "";
+  try { return JSON.stringify(JSON.parse(s), null, 2); }
+  catch { return s; }
+}
+function statusBadge(s) {
+  const norm = normalizeStatus(s);
+  const cls = { pending: "b-pending", processing: "b-processing",
+    succeeded: "b-succeeded", failed: "b-failed" }[norm] || "b-other";
+  return `<span class="badge ${cls}">${s || "unknown"}</span>`;
+}
+function normalizeStatus(raw) {
+  if (!raw) return "unknown";
+  const s = String(raw).toLowerCase();
+  const m = { succeeded: "succeeded", success: "succeeded", completed: "succeeded",
+    failed: "failed", failure: "failed", cancelled: "failed", canceled: "failed", expired: "failed",
+    processing: "processing", running: "processing", in_progress: "processing", "in-progress": "processing",
+    queued: "pending", pending: "pending", not_start: "pending" };
+  return m[s] || s;
+}
+function isTerminal(s) { const n = normalizeStatus(s); return n === "succeeded" || n === "failed"; }
+async function copyText(t) { try { await navigator.clipboard.writeText(t); } catch { const e=document.createElement("textarea"); e.value=t; document.body.appendChild(e); e.select(); document.execCommand("copy"); e.remove(); } }
+
+// ===================== 火山 V4 签名（Web Crypto，对齐 common/volc_sign.go）=====================
+async function sha256Hex(data) {
+  const buf = typeof data === "string" ? te.encode(data) : data;
+  const h = await crypto.subtle.digest("SHA-256", buf);
+  return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+async function hmacSha256(keyBytes, dataStr) {
+  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, te.encode(dataStr));
+  return new Uint8Array(sig);
+}
+function toHex(bytes) { return [...bytes].map(b => b.toString(16).padStart(2, "0")).join(""); }
+
+// signVolcV4: 返回 {Authorization, X-Date, X-Content-Sha256, payloadHash}
+// 与 SignVolcRequest 逐字节对齐。xDate 可选注入（自检用）。
+async function signVolcV4({ method, url, body, ak, sk, xDate }) {
+  if (!ak || !sk) throw new Error("AK/SK 不能为空");
+  const u = new URL(url);
+  const host = u.host;
+  const path = u.pathname || "/";
+
+  // X-Date（UTC）
+  if (!xDate) {
+    const d = new Date();
+    const p = (n, l = 2) => String(n).padStart(l, "0");
+    xDate = `${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}T${p(d.getUTCHours())}${p(d.getUTCMinutes())}${p(d.getUTCSeconds())}Z`;
+  }
+  const shortDate = xDate.slice(0, 8);
+
+  const payloadHash = await sha256Hex(body);
+  const contentType = "application/json";
+
+  // canonical query: 按 key 排序，同 key 多值排序，encodeURIComponent
+  const byKey = {};
+  for (const [k, v] of u.searchParams.entries()) { (byKey[k] = byKey[k] || []).push(v); }
+  const cqParts = [];
+  for (const k of Object.keys(byKey).sort()) {
+    for (const v of byKey[k].slice().sort()) cqParts.push(`${enc(k)}=${enc(v)}`);
+  }
+  const canonicalQuery = cqParts.join("&");
+
+  // canonical headers: content-type / host / x-content-sha256 / x-date（排序），每行 \n
+  const headers = { "content-type": contentType, "host": host,
+    "x-content-sha256": payloadHash, "x-date": xDate };
+  const hk = Object.keys(headers).sort();
+  let canonicalHeaders = "";
+  for (const k of hk) canonicalHeaders += `${k}:${headers[k].trim()}\n`;
+  const signedHeaders = hk.join(";");
+
+  const canonicalRequest = [method, path, canonicalQuery, canonicalHeaders, signedHeaders, payloadHash].join("\n");
+  const hashedCanonical = await sha256Hex(canonicalRequest);
+
+  const credentialScope = `${shortDate}/${REGION}/${SERVICE}/request`;
+  const stringToSign = `HMAC-SHA256\n${xDate}\n${credentialScope}\n${hashedCanonical}`;
+
+  // 派生链：每层 key 是上一层 raw bytes
+  const kDate = await hmacSha256(te.encode(sk), shortDate);
+  const kRegion = await hmacSha256(kDate, REGION);
+  const kService = await hmacSha256(kRegion, SERVICE);
+  const kSigning = await hmacSha256(kService, "request");
+  const signature = toHex(await hmacSha256(kSigning, stringToSign));
+
+  const authorization = `HMAC-SHA256 Credential=${ak}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
+  return { Authorization: authorization, "X-Date": xDate, "X-Content-Sha256": payloadHash, payloadHash };
+}
+
+// golden test
+async function selfCheckSign() {
+  const el = $("signAlert");
+  if (!crypto?.subtle) {
+    el.innerHTML = `<div class="alert">⚠️ 当前页面非安全上下文（file:// 或 http 非 localhost），crypto.subtle 不可用，AK/SK 签名模式无法工作。请用 <code>python3 -m http.server</code> 起本地服务后访问 http://localhost:8000/，或部署到 https。</div>`;
+    console.error("[self-check] crypto.subtle 不可用");
+    return;
+  }
+  try {
+    const r = await signVolcV4({
+      method: GOLDEN.method, url: GOLDEN.url, body: GOLDEN.body,
+      ak: GOLDEN.ak, sk: GOLDEN.sk, xDate: GOLDEN.xDate,
+    });
+    if (r.payloadHash === GOLDEN.payloadHash && r.Authorization.endsWith("Signature=" + GOLDEN.signature)) {
+      el.innerHTML = `<div class="alert ok">✅ Volc V4 签名自检通过（golden signature 匹配）</div>`;
+      console.log("[self-check] 签名自检通过", r);
+    } else {
+      el.innerHTML = `<div class="alert">❌ 签名自检失败！预期 payload=${GOLDEN.payloadHash} sig=${GOLDEN.signature.slice(0,16)}…，实际 payload=${r.payloadHash} sig=${r.Authorization.slice(-64).slice(0,16)}…。签名模块不可信，AK/SK 模式会 401。</div>`;
+      console.error("[self-check] 签名不匹配", { expected: GOLDEN, got: r });
+    }
+  } catch (e) {
+    el.innerHTML = `<div class="alert">❌ 签名自检异常: ${escapeHtml(e.message)}</div>`;
+    console.error("[self-check]", e);
+  }
+  setTimeout(() => { if (el.querySelector(".ok")) el.innerHTML = ""; }, 6000);
+}
+
+// ===================== 配置持久化 =====================
+const DEFAULT_CFG = { baseUrl: "http://192.168.1.19:3001", authMode: "bearer",
+  bearerToken: "", ak: "", sk: "" };
+function loadCfg() {
+  try { return Object.assign({}, DEFAULT_CFG, JSON.parse(localStorage.getItem("seedanceUiCfg") || "{}")); }
+  catch { return { ...DEFAULT_CFG }; }
+}
+function saveCfg() {
+  const p = getActiveProfile();
+  p.cfg = {
+    baseUrl: $("baseUrl").value.trim().replace(/\/+$/, ""),
+    authMode: currentAuth,
+    bearerToken: $("bearerToken").value.trim(),
+    ak: $("ak").value.trim(), sk: $("sk").value.trim(),
+  };
+  writeProfile(p);
+  renderHeaderCfg();
+  const e = $("cfgInfo"); if (e) e.textContent = "已保存到「" + (p.name || "") + "」";
+}
+function applyCfg() {
+  const p = getActiveProfile();
+  const c = Object.assign({}, DEFAULT_CFG, p.cfg || {});
+  $("baseUrl").value = c.baseUrl;
+  setAuthMode(c.authMode);
+  $("bearerToken").value = c.bearerToken;
+  $("ak").value = c.ak; $("sk").value = c.sk;
+  renderHeaderCfg();
+}
+let currentAuth = "bearer";
+function setAuthMode(m) {
+  currentAuth = m;
+  document.querySelectorAll("#authSeg button").forEach(b => b.classList.toggle("active", b.dataset.auth === m));
+  $("bearerCfg").classList.toggle("hidden", m !== "bearer");
+  $("akskCfg").classList.toggle("hidden", m !== "aksk");
+  renderHeaderCfg();
+}
+let currentFetchApi = "openai";
+function setFetchApi(m) {
+  currentFetchApi = m;
+  document.querySelectorAll("#fetchApiSeg button").forEach(b => b.classList.toggle("active", b.dataset.fetchapi === m));
+}
+function getBaseUrl() { return $("baseUrl").value.trim().replace(/\/+$/, ""); }
+function getToken() {
+  // 填什么取什么：用户可直接粘贴 sk-xxx 令牌，此处自动去掉 sk- 前缀（ark-compat 的
+  // VolcAuthVerify Bearer 路径不去前缀，DB 里 key 存纯值，带前缀会 401 TokenInvalid）。
+  return $("bearerToken").value.trim().replace(/^sk-/i, "");
+}
+function getAkSk() { return { ak: $("ak").value.trim(), sk: $("sk").value.trim() }; }
+// 顶部只读显示当前连接配置（编辑在「配置」Tab）
+function renderHeaderCfg() {
+  const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
+  const p = getActiveProfile();
+  set("dispName", p.name || "(未命名)");
+  set("dispRemark", p.remark || "");
+  set("dispBaseUrl", getBaseUrl() || "—");
+  set("dispAuth", currentAuth === "bearer" ? "Bearer" : "AK/SK");
+  if (currentAuth === "bearer") {
+    const t = getToken();
+    set("dispCred", t ? ("Token " + t.slice(0, 6) + "…" + t.slice(-4)) : "Token —");
+  } else {
+    const { ak } = getAkSk();
+    set("dispCred", ak ? ("AK " + ak.slice(0, 4) + "…") : "AK —");
+  }
+}
+
+// ===================== 配置集（多套）=====================
+const PROFILES_KEY = "seedanceUiProfiles";
+const ACTIVE_KEY = "seedanceUiActiveProfile";
+function pid() { return "p_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function loadProfiles() {
+  let arr;
+  try { arr = JSON.parse(localStorage.getItem(PROFILES_KEY) || "[]"); } catch { arr = []; }
+  if (!Array.isArray(arr) || !arr.length) {
+    // 迁移：从旧单一 cfg + endpoints 建默认配置集（默认集不可编辑/删除）
+    arr = [{ id: pid(), name: "默认", remark: "系统默认配置", default: true, cfg: loadCfg(), endpoints: loadEndpoints() }];
+    localStorage.setItem(PROFILES_KEY, JSON.stringify(arr));
+    localStorage.setItem(ACTIVE_KEY, arr[0].id);
+  }
+  // 确保恰好存在一个默认集（旧数据无标记时把首个标为默认）
+  if (!arr.some(p => p.default)) { arr[0].default = true; localStorage.setItem(PROFILES_KEY, JSON.stringify(arr)); }
+  return arr;
+}
+function saveProfiles(arr) { localStorage.setItem(PROFILES_KEY, JSON.stringify(arr)); }
+function loadActiveId() { return localStorage.getItem(ACTIVE_KEY) || ""; }
+function saveActiveId(id) { localStorage.setItem(ACTIVE_KEY, id); }
+function getActiveProfile() {
+  const arr = loadProfiles();
+  return arr.find(p => p.id === loadActiveId()) || arr[0];
+}
+function writeProfile(p) {
+  const arr = loadProfiles();
+  const i = arr.findIndex(x => x.id === p.id);
+  if (i >= 0) arr[i] = p; else arr.push(p);
+  saveProfiles(arr);
+}
+function setActiveProfile(id) {
+  saveActiveId(id);
+  applyCfg(); applyEndpointsToForm(); renderHeaderCfg(); renderAllProfiles();
+}
+function renderProfiles() {
+  const box = $("profileList"); if (!box) return;
+  const arr = loadProfiles(); const active = loadActiveId();
+  box.innerHTML = "";
+  const masked = (v, n = 4) => (v && v.length > n) ? (v.slice(0, n) + "…") : (v || "—");
+  arr.forEach(p => {
+    const cfg = Object.assign({}, DEFAULT_CFG, p.cfg || {});
+    const ep = Object.assign({}, DEFAULT_ENDPOINTS, p.endpoints || {});
+    const isAksk = cfg.authMode === "aksk";
+    const isDefault = !!p.default;
+    const card = document.createElement("div");
+    card.className = "profile-card" + (p.id === active ? " sel" : "");
+    card.dataset.id = p.id;
+    card.innerHTML = `
+      <div class="pc-head"><span class="nm">${escapeHtml(p.name || "(未命名)")}</span>${isDefault ? `<span class="badge active">默认</span>` : ""}<span class="badge b-other">${isAksk ? "AK/SK" : "Bearer"}</span></div>
+      ${p.remark ? `<div class="muted small">${escapeHtml(p.remark)}</div>` : ""}
+      <div class="pc-section">
+        <div class="pc-line"><span class="pc-k">Base</span><span class="pc-v mono">${escapeHtml(cfg.baseUrl || "—")}</span></div>
+        <div class="pc-line"><span class="pc-k">${isAksk ? "AK" : "Token"}</span><span class="pc-v">${escapeHtml(isAksk ? masked(cfg.ak) : masked(cfg.bearerToken, 6))}</span></div>
+        ${isAksk ? `<div class="pc-line"><span class="pc-k">SK</span><span class="pc-v">${escapeHtml(masked(cfg.sk))}</span></div>` : ""}
+      </div>
+      <div class="pc-section">
+        <div class="pc-line"><span class="pc-k">OAI 提交</span><span class="pc-v mono">${escapeHtml(ep.openaiSubmit || "—")}</span></div>
+        <div class="pc-line"><span class="pc-k">OAI 查询</span><span class="pc-v mono">${escapeHtml(ep.openaiFetch || "—")}</span></div>
+        <div class="pc-line"><span class="pc-k">ark 提交</span><span class="pc-v mono">${escapeHtml(ep.arknativeSubmit || "—")}</span></div>
+        <div class="pc-line"><span class="pc-k">ark 查询</span><span class="pc-v mono">${escapeHtml(ep.arknativeFetch || "—")}</span></div>
+        <div class="pc-line"><span class="pc-k">ark 取消</span><span class="pc-v mono">${escapeHtml(ep.arknativeDelete || "—")}</span></div>
+        <div class="pc-line"><span class="pc-k">素材</span><span class="pc-v mono">${escapeHtml(ep.arkCompat || "—")}</span></div>
+      </div>
+      <div class="pc-ops">
+        ${isDefault ? "" : `<button class="sm" data-act="edit">编辑</button>`}
+        <button class="sm" data-act="export">导出</button>
+        ${isDefault ? "" : `<button class="sm danger" data-act="del">删</button>`}
+      </div>`;
+    box.appendChild(card);
+  });
+  const add = document.createElement("div");
+  add.className = "profile-card profile-add";
+  add.dataset.add = "1";
+  add.innerHTML = `<div class="plus">+</div><div class="small">新增配置集</div>`;
+  box.appendChild(add);
+}
+function renderAllProfiles() { renderProfiles(); }
+function flashProfile(msg) { const e = $("profileInfo"); if (e) e.textContent = msg; }
+// 弹框编辑/新建配置集（可视化表单 / JSON 双模式）
+let _profileModalId = null;  // null = 新建
+let _profileModalMode = "form";
+function openProfileModal(id) {
+  if (id && loadProfiles().find(x => x.id === id)?.default) { alert("默认配置不可编辑"); return; }
+  _profileModalId = id || null;
+  _profileModalMode = "form";
+  let json;
+  if (id) {
+    const p = loadProfiles().find(x => x.id === id) || {};
+    json = { name: p.name || "", remark: p.remark || "", cfg: { ...DEFAULT_CFG, ...(p.cfg || {}) }, endpoints: { ...DEFAULT_ENDPOINTS, ...(p.endpoints || {}) } };
+  } else {
+    json = { name: `新建配置${loadProfiles().length + 1}`, remark: "", cfg: { ...DEFAULT_CFG }, endpoints: { ...DEFAULT_ENDPOINTS } };
+  }
+  showModal(`<h2>${id ? "编辑" : "新建"}配置集</h2>
+    <div class="row"><label style="min-width:60px">名称</label><input type="text" id="m_profileName" style="width:100%"></div>
+    <div class="row"><label style="min-width:60px">备注</label><input type="text" id="m_profileRemark" style="width:100%"></div>
+    <div class="row" style="margin:8px 0">
+      <div class="seg" id="m_modeSeg">
+        <button data-mode="form" class="active">可视化表单</button>
+        <button data-mode="json">JSON</button>
+      </div>
+    </div>
+    <div id="m_formView">
+      <div class="muted small" style="margin:4px 0">连接</div>
+      <div class="row"><label style="min-width:80px">Base URL</label><input type="text" id="m_baseUrl" style="width:100%"></div>
+      <div class="row"><label style="min-width:80px">鉴权</label>
+        <div class="seg" id="m_authSeg">
+          <button data-auth="bearer" class="active">Bearer</button>
+          <button data-auth="aksk">AK/SK</button>
+        </div></div>
+      <div id="m_bearerRow" class="row"><label style="min-width:80px">Token</label><input type="text" id="m_token" style="width:100%"></div>
+      <div id="m_akskRow" class="row hidden"><label style="min-width:80px">AK</label><input type="text" id="m_ak" style="width:100%"><label style="min-width:30px">SK</label><input type="text" id="m_sk" style="width:100%"></div>
+      <div class="muted small" style="margin:8px 0 4px">接口地址</div>
+      <div class="row"><label style="min-width:120px">OpenAI 提交</label><input type="text" id="m_ep_openaiSubmit" style="width:100%"></div>
+      <div class="row"><label style="min-width:120px">OpenAI 查询</label><input type="text" id="m_ep_openaiFetch" style="width:100%"></div>
+      <div class="row"><label style="min-width:120px">ark 提交</label><input type="text" id="m_ep_arknativeSubmit" style="width:100%"></div>
+      <div class="row"><label style="min-width:120px">ark 查询</label><input type="text" id="m_ep_arknativeFetch" style="width:100%"></div>
+      <div class="row"><label style="min-width:120px">ark 取消</label><input type="text" id="m_ep_arknativeDelete" style="width:100%"></div>
+      <div class="row"><label style="min-width:120px">素材 ark-compat</label><input type="text" id="m_ep_arkCompat" style="width:100%"></div>
+    </div>
+    <div id="m_jsonView" class="hidden">
+      <div class="muted small" style="margin:4px 0">cfg（baseUrl/authMode/bearerToken/ak/sk）+ endpoints（各接口地址）：</div>
+      <textarea id="m_profileJson" rows="18" style="font-family:var(--mono)"></textarea>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="primary">保存</button>
+      <button onclick="hideModal()">取消</button>
+      <span id="m_profileErr" class="small" style="color:var(--red);margin-left:auto"></span></div>`, saveProfileFromModal);
+  $("modalCard").style.width = "640px";
+  $("modalCard").style.maxHeight = "90vh";
+  $("modalCard").style.overflow = "auto";
+  modalFillForm(json);
+  modalFillJson(json);
+  modalSetMode("form");
+  $("m_modeSeg").querySelectorAll("button").forEach(b => b.onclick = () => modalSetMode(b.dataset.mode));
+  $("m_authSeg").querySelectorAll("button").forEach(b => b.onclick = () => modalSetAuth(b.dataset.auth));
+}
+function modalSetMode(mode) {
+  _profileModalMode = mode;
+  $("m_modeSeg").querySelectorAll("button").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+  $("m_formView").classList.toggle("hidden", mode !== "form");
+  $("m_jsonView").classList.toggle("hidden", mode !== "json");
+  const err = $("m_profileErr"); if (err) err.textContent = "";
+  if (mode === "json") modalFillJson(modalFormToJson());      // 表单 → JSON
+  else { try { modalFillForm(modalJsonToObj()); } catch (e) { if (err) err.textContent = "JSON→表单失败: " + e.message; } }  // JSON → 表单
+}
+function modalSetAuth(auth) {
+  $("m_authSeg").querySelectorAll("button").forEach(b => b.classList.toggle("active", b.dataset.auth === auth));
+  $("m_bearerRow").classList.toggle("hidden", auth !== "bearer");
+  $("m_akskRow").classList.toggle("hidden", auth !== "aksk");
+}
+function modalFillForm(j) {
+  const c = Object.assign({}, DEFAULT_CFG, j.cfg || {});
+  const e = Object.assign({}, DEFAULT_ENDPOINTS, j.endpoints || {});
+  $("m_baseUrl").value = c.baseUrl || "";
+  modalSetAuth(c.authMode || "bearer");
+  $("m_token").value = c.bearerToken || "";
+  $("m_ak").value = c.ak || ""; $("m_sk").value = c.sk || "";
+  for (const k of Object.keys(DEFAULT_ENDPOINTS)) { const el = $("m_ep_" + k); if (el) el.value = e[k] ?? DEFAULT_ENDPOINTS[k]; }
+}
+function modalFillJson(j) {
+  const obj = { cfg: Object.assign({}, DEFAULT_CFG, j.cfg || {}), endpoints: Object.assign({}, DEFAULT_ENDPOINTS, j.endpoints || {}) };
+  $("m_profileJson").value = JSON.stringify(obj, null, 2);
+}
+function modalFormToJson() {
+  const auth = $("m_authSeg").querySelector(".active")?.dataset.auth || "bearer";
+  return { cfg: {
+    baseUrl: $("m_baseUrl").value.trim().replace(/\/+$/, ""),
+    authMode: auth,
+    bearerToken: $("m_token").value.trim(),
+    ak: $("m_ak").value.trim(), sk: $("m_sk").value.trim(),
+  }, endpoints: Object.fromEntries(Object.keys(DEFAULT_ENDPOINTS).map(k => [k, ($("m_ep_" + k)?.value || "").trim() || DEFAULT_ENDPOINTS[k]])) };
+}
+function modalJsonToObj() {
+  const j = JSON.parse($("m_profileJson").value);
+  return { cfg: j.cfg || {}, endpoints: j.endpoints || {} };
+}
+function saveProfileFromModal() {
+  let obj;
+  if (_profileModalMode === "json") {
+    try { obj = modalJsonToObj(); }
+    catch (e) { const err = $("m_profileErr"); if (err) err.textContent = "JSON 解析失败: " + e.message; return; }
+  } else {
+    obj = modalFormToJson();
+  }
+  const cfg = Object.assign({}, DEFAULT_CFG, obj.cfg || {});
+  const endpoints = Object.assign({}, DEFAULT_ENDPOINTS, obj.endpoints || {});
+  const name = $("m_profileName").value.trim() || "(未命名)";
+  const remark = $("m_profileRemark").value.trim();
+  if (_profileModalId) {
+    const p = loadProfiles().find(x => x.id === _profileModalId);
+    if (p) { p.name = name; p.remark = remark; p.cfg = cfg; p.endpoints = endpoints; writeProfile(p); }
+  } else {
+    const p = { id: pid(), name, remark, cfg, endpoints };
+    const arr = loadProfiles(); arr.push(p); saveProfiles(arr); saveActiveId(p.id);
+  }
+  hideModal();
+  applyCfg(); applyEndpointsToForm(); renderAllProfiles(); renderHeaderCfg();
+  flashProfile(_profileModalId ? "已保存「" + name + "」" : "已新建「" + name + "」");
+}
+function delProfile(id) {
+  const arr = loadProfiles();
+  if (arr.length <= 1) { alert("至少保留一个配置集"); return; }
+  const p = arr.find(x => x.id === id);
+  if (!p) return;
+  if (p.default) { alert("默认配置不可删除"); return; }
+  if (!confirm("删除配置集「" + (p.name || "") + "」？")) return;
+  const i = arr.findIndex(x => x.id === id);
+  if (i >= 0) arr.splice(i, 1);
+  saveProfiles(arr); saveActiveId(arr[0].id);
+  applyCfg(); applyEndpointsToForm(); renderAllProfiles(); renderHeaderCfg();
+  flashProfile("已删除");
+}
+function exportProfile(id) {
+  const p = loadProfiles().find(x => x.id === id);
+  if (!p) return;
+  copyText(JSON.stringify({ name: p.name, remark: p.remark, cfg: p.cfg, endpoints: p.endpoints }, null, 2));
+  flashProfile("已复制「" + (p.name || "") + "」JSON");
+}
+// importProfileJson(txt, asNew): 解析 JSON 覆盖当前或新建一套
+function importProfileJson(txt, asNew) {
+  const j = JSON.parse(txt);
+  const cfg = Object.assign({}, DEFAULT_CFG, j.cfg || {});
+  const endpoints = Object.assign({}, DEFAULT_ENDPOINTS, j.endpoints || {});
+  const arr = loadProfiles();
+  if (asNew) {
+    const p = { id: pid(), name: j.name || "导入的配置", remark: j.remark || "", cfg, endpoints };
+    arr.push(p); saveProfiles(arr); saveActiveId(p.id);
+  } else {
+    const p = getActiveProfile();
+    p.name = j.name || p.name; p.remark = j.remark || ""; p.cfg = cfg; p.endpoints = endpoints;
+    writeProfile(p);
+  }
+  applyCfg(); applyEndpointsToForm(); renderAllProfiles(); renderHeaderCfg();
+}
+
+// ===================== 统一发请求 =====================
+// reqPanel: 渲染请求/响应的 DOM 元素；polling: 轮询请求，审计日志默认不记（除非勾"含轮询"）
+async function doRequest({ method, url, body, headers, reqPanel, label, polling }) {
+  const finalHeaders = Object.assign({ "Content-Type": "application/json" }, headers || {});
+  const reqDesc = `<div class="req-line"><span class="m">${method}</span> <span class="u">${escapeHtml(url)}</span></div>
+    <div class="req-headers">${Object.entries(finalHeaders).map(([k, v]) => `${k}: ${v}`).join("\n")}</div>
+    ${body ? `<div class="req-body">${escapeHtml(prettyJson(body))}</div>` : ""}`;
+  if (reqPanel) reqPanel.innerHTML = reqDesc;
+
+  const t0 = Date.now();
+  let resp, text, status = null;
+  try {
+    resp = await fetch(url, { method, headers: finalHeaders, body: body || undefined });
+    status = resp.status;
+    text = await resp.text();
+  } catch (e) {
+    if (reqPanel) reqPanel.innerHTML = reqDesc + `<div class="alert">❌ 请求失败: ${escapeHtml(e.message)}<br><span class="muted small">可能是 CORS 或 base_url 不可达</span></div>`;
+    logReq({ method, url, reqHeaders: finalHeaders, reqBody: body, status: null, error: e.message, durationMs: Date.now() - t0, polling });
+    return null;
+  }
+  const statusCls = status >= 500 ? "s5" : status >= 400 ? "s4" : status >= 200 ? "s2" : "sother";
+  let errCode = "";
+  try { const j = JSON.parse(text); errCode = j?.ResponseMetadata?.Error?.Code || j?.error?.code || j?.code || ""; } catch {}
+  const errHint = errCode ? ` <span class="muted">⚠ ${escapeHtml(errCode)}</span>` : "";
+  if (reqPanel) {
+    reqPanel.innerHTML = reqDesc +
+      `<div style="margin-top:8px"><span class="resp-status ${statusCls}">HTTP ${status}</span>${errHint}
+       <button class="sm copy-btn" onclick="copyText(${JSON.stringify(JSON.stringify({method,url,headers:finalHeaders,body}))})">复制请求JSON</button></div>
+       <div class="resp-body">${escapeHtml(prettyJson(text))}</div>`;
+  }
+  logReq({ method, url, reqHeaders: finalHeaders, reqBody: body, status, respBody: text, errCode, durationMs: Date.now() - t0, polling });
+  let parsed;
+  try { parsed = JSON.parse(text); }
+  catch { parsed = { _raw: text }; }
+  // 挂上 HTTP 状态码供逻辑判断（如 DELETE 成功标记 cancelled）；数组/null 不动
+  if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) parsed._status = status;
+  return parsed;
+}
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function flash(msg) { const e = $("listInfo"); if (e) e.textContent = msg; console.log("[flash]", msg); }
+
+// ark-compat 入口请求（Bearer 或 AK/SK 自动签名）
+async function arkCompat(action, bodyObj, reqPanel, label) {
+  const url = `${ep("arkCompat")}?Action=${action}&Version=${VERSION}`;
+  const body = JSON.stringify(bodyObj);
+  let headers;
+  if (currentAuth === "bearer") {
+    headers = { "Authorization": "Bearer " + getToken() };
+  } else {
+    const { ak, sk } = getAkSk();
+    const sig = await signVolcV4({ method: "POST", url, body, ak, sk });
+    headers = { "Authorization": sig.Authorization, "X-Date": sig["X-Date"], "X-Content-Sha256": sig["X-Content-Sha256"] };
+  }
+  return doRequest({ method: "POST", url, body, headers, reqPanel, label });
+}
+
+// ===================== Tab 切换 =====================
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.remove("active"));
+  b.classList.add("active");
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  $("tab-" + b.dataset.tab).classList.add("active");
+});
+
+// ===================== 视频生成 Tab =====================
+// model 下拉（OpenAI 兼容 + ark-native 各一份）
+// 默认 model：读任务记录最后一条（按 updatedAt 最新）的模型；无记录兜底首个预设
+function defaultModel() {
+  const arr = loadTasks().slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  return (arr[0] && arr[0].model) ? arr[0].model : SEEDANCE_MODELS[0];
+}
+(function fillModels() {
+  // 预设模型填进共享 datalist，两个 input 都能下拉选 + 自由输入
+  const dl = $("seedanceModels");
+  SEEDANCE_MODELS.forEach(m => { const o = document.createElement("option"); o.value = m; dl.appendChild(o); });
+  const dm = defaultModel();
+  $("model").value = dm;
+  $("arkModel").value = dm;
+  $("arkResolution").value = "480p";
+  $("arkRatio").value = "16:9";
+  $("arkDuration").value = "5";
+  $("seconds").value = "5";
+})();
+
+// ---- ark-native content 条目编辑器 ----
+// 每条：{type: text|image_url|video_url|audio_url, value: url 或 text}
+// data-type 记录条目类型；image_url/video_url/audio_url 的值塞进对应子对象的 url
+const ARK_CONTENT_TYPES = [
+  { t: "text", label: "文本 prompt", ph: "提示词文本" },
+  { t: "image_url", label: "图片", ph: "https://... 或 asset://<asset-id>" },
+  { t: "video_url", label: "视频", ph: "https://... 或 asset://<asset-id>" },
+  { t: "audio_url", label: "音频", ph: "https://... 或 asset://<asset-id>" },
+];
+function arkContentAdd(type, value) {
+  const meta = ARK_CONTENT_TYPES.find(x => x.t === type) || ARK_CONTENT_TYPES[0];
+  const isMedia = type !== "text";
+  // 参考视频模式：video_url 条目默认 role=reference_video（上游要求，否则报
+  // "reference media mode requires video role to be reference_video"）
+  const roleDefault = type === "video_url" ? "reference_video" : "";
+  const box = document.createElement("div");
+  box.className = "ark-item";
+  box.dataset.ctype = type;
+  box.innerHTML = `<select class="ark-ctype">
+      ${ARK_CONTENT_TYPES.map(x => `<option value="${x.t}" ${x.t===type?"selected":""}>${x.label}</option>`).join("")}
+    </select>
+    <input type="text" class="ark-cval" placeholder="${meta.ph}">
+    <input type="text" class="ark-crole" placeholder="role" value="${roleDefault}" style="width:140px;${isMedia?"":"display:none"}"><span class="tip ark-crole-tip" data-tip="role = 这条素材的用途标签。content 里有 video_url（参考视频）时，上游必须知道这个视频是干什么用的：填 reference_video = 把它当参考视频（基于这段视频做转场/编辑，例如“让视频里的人转身”）。video_url 条目已默认填好。纯文生视频 / 图生视频不用填，留空即可。" tabindex="0" style="${isMedia?"":"display:none"}">?</span>
+    <button class="sm danger" title="删除">✕</button>`;
+  box.querySelector(".ark-cval").value = value || "";
+  // 切换 type 时同步 placeholder、显隐 role、video_url 预填 reference_video
+  box.querySelector(".ark-ctype").onchange = (e) => {
+    const m = ARK_CONTENT_TYPES.find(x => x.t === e.target.value);
+    const cval = box.querySelector(".ark-cval");
+    cval.placeholder = m.ph;
+    box.dataset.ctype = e.target.value;
+    const role = box.querySelector(".ark-crole");
+    const media = e.target.value !== "text";
+    role.style.display = media ? "" : "none";
+    box.querySelector(".ark-crole-tip").style.display = media ? "" : "none";
+    // reference_video 仅对 video_url 合法；切到非 video_url 时清掉，否则上游报 invalid role for image content
+    if (e.target.value !== "video_url" && role.value === "reference_video") role.value = "";
+    if (media && !role.value && e.target.value === "video_url") role.value = "reference_video";
+  };
+  box.querySelector("button").onclick = () => box.remove();
+  $("arkContent").appendChild(box);
+}
+$("arkAddText").onclick = () => arkContentAdd("text", "");
+$("arkAddImg").onclick = () => arkContentAdd("image_url", "");
+$("arkAddVideo").onclick = () => arkContentAdd("video_url", "");
+$("arkAddAudio").onclick = () => arkContentAdd("audio_url", "");
+// 初始 content：一条文本 prompt
+arkContentAdd("text", "一只橘猫在草地上奔跑，阳光明媚");
+
+// 从表单构造 ark-native requestPayload（对齐 doubao adaptor requestPayload）
+function buildArkBody() {
+  const body = { model: $("arkModel").value, content: [] };
+  // content 条目
+  document.querySelectorAll("#arkContent > .ark-item").forEach(box => {
+    const type = box.querySelector(".ark-ctype").value;
+    const val = box.querySelector(".ark-cval").value;
+    const role = (box.querySelector(".ark-crole")?.value || "").trim();
+    if (!val && type === "text") return; // 空文本跳过
+    if (type === "text") {
+      body.content.push({ type: "text", text: val });
+    } else {
+      // role 放 content 条目顶层（与 type 平级），对齐 doubao adaptor ContentItem.Role；
+      // 空则不传，避免污染非参考场景。
+      const item = { type, [type]: { url: val } };
+      if (role) item.role = role;
+      body.content.push(item);
+    }
+  });
+  // 标量可选字段（只填非空）
+  const res = $("arkResolution").value; if (res) body.resolution = res;
+  const ratio = $("arkRatio").value; if (ratio) body.ratio = ratio;
+  const dur = $("arkDuration").value.trim(); if (dur) body.duration = parseInt(dur, 10);
+  const seed = $("arkSeed").value.trim(); if (seed) body.seed = parseInt(seed, 10);
+  const frames = $("arkFrames").value.trim(); if (frames) body.frames = parseInt(frames, 10);
+  if ($("arkWatermark").checked) body.watermark = true;
+  if ($("arkCameraFixed").checked) body.camera_fixed = true;
+  if ($("arkGenAudio").checked) body.generate_audio = true;
+  if ($("arkReturnLast").checked) body.return_last_frame = true;
+  if ($("arkDraft").checked) body.draft = true;
+  const cb = $("arkCallbackUrl").value.trim(); if (cb) body.callback_url = cb;
+  const st = $("arkServiceTier").value.trim(); if (st) body.service_tier = st;
+  const sid = $("arkSafetyId").value.trim(); if (sid) body.safety_identifier = sid;
+  const pri = $("arkPriority").value.trim(); if (pri) body.priority = parseInt(pri, 10);
+  const exp = $("arkExpiresAfter").value.trim(); if (exp) body.execution_expires_after = parseInt(exp, 10);
+  return body;
+}
+
+// 接口切换
+let videoApi = "openai";
+document.querySelectorAll("#videoApiSeg button").forEach(b => b.onclick = () => {
+  videoApi = b.dataset.api;
+  document.querySelectorAll("#videoApiSeg button").forEach(x => x.classList.toggle("active", x === b));
+  $("openaiForm").classList.toggle("hidden", videoApi !== "openai");
+  $("arkForm").classList.toggle("hidden", videoApi !== "arknative");
+});
+
+// 构造 OpenAI 兼容 body（对齐 video_gen.sh build_body）
+function buildOpenAIBody() {
+  const body = { model: $("model").value, prompt: $("prompt").value };
+  const imgs = $("images").value.split(",").map(s => s.trim()).filter(Boolean);
+  const img = $("image").value.trim();
+  if (imgs.length) body.images = imgs;
+  else if (img) body.image = img;
+  const sec = $("seconds").value.trim();
+  if (sec) body.seconds = sec;
+  const md = $("metadata").value.trim();
+  if (md) body.metadata = JSON.parse(md);
+  return body;
+}
+
+// 提交任务
+$("submitTaskBtn").onclick = async () => {
+  const panel = $("lastReqResp");
+  let url, body, headers;
+  try {
+    if (videoApi === "openai") {
+      url = ep("openaiSubmit");
+      body = JSON.stringify(buildOpenAIBody());
+    } else {
+      url = ep("arknativeSubmit");
+      // 优先原始 JSON 覆盖（填了就用，忽略表单）；否则用表单构造
+      const raw = $("arkBody").value.trim();
+      body = raw ? raw : JSON.stringify(buildArkBody());
+      JSON.parse(body); // 校验
+    }
+    headers = { "Authorization": "Bearer " + getToken() };
+  } catch (e) { alert("参数错误: " + e.message); return; }
+  const r = await doRequest({ method: "POST", url, body, headers, reqPanel: panel });
+  if (!r) return;
+  // 解析 task_id：data.id / id / task_id
+  let tid = "";
+  for (const p of [["data", "id"], ["id"], ["task_id"]]) {
+    let v = r, ok = true;
+    for (const k of p) { if (v && typeof v === "object" && k in v) v = v[k]; else { ok = false; break; } }
+    if (ok && typeof v === "string" && v) { tid = v; break; }
+  }
+  if (tid) {
+    $("singleTaskId").value = tid;
+    // 本地记录：提交即保存，后续查询/轮询/列表都基于本地记录
+    const f = extractTaskFields(r);
+    let label = "";
+    if (videoApi === "openai") label = $("prompt").value.trim();
+    else {
+      label = Array.from(document.querySelectorAll("#arkContent > .ark-item"))
+        .filter(b => b.dataset.ctype === "text")
+        .map(b => b.querySelector(".ark-cval").value).filter(Boolean).join(" ");
+    }
+    upsertTask({ id: tid, api: videoApi, url, model: f.model || (videoApi === "openai" ? $("model").value : $("arkModel").value),
+      status: f.status || "queued", videoUrl: f.vurl, label: label.slice(0, 80) });
+    flash(`task_id = ${tid}`);
+    if ($("pollMax").value !== "0") pollSingle(tid);
+  }
+};
+
+// 单任务查询（OpenAI 兼容路径 GET /v1/video/generations/:id）
+$("fetchTaskBtn").onclick = () => fetchSingle($("singleTaskId").value.trim(), undefined, undefined, false, true);
+$("cancelTaskBtn").onclick = async () => {
+  const tid = $("singleTaskId").value.trim();
+  if (!tid) return alert("填 task_id");
+  if (!confirm("确认取消任务 " + tid + "？（DELETE 退款 + 软删除）")) return;
+  const url = ep("arknativeDelete").replace(/\/+$/, "") + "/" + enc(tid);
+  const r = await doRequest({ method: "DELETE", url, headers: { "Authorization": "Bearer " + getToken() }, reqPanel: $("lastReqResp") });
+  // 2xx：上游已取消/软删，本地标记 cancelled（归入 failed 终态，不再轮询）
+  if (r && r._status >= 200 && r._status < 300) {
+    const prev = findTask(tid) || {};
+    upsertTask({ id: tid, api: "arknative", status: "cancelled", model: prev.model || "", label: prev.label || "", videoUrl: prev.videoUrl || "" });
+  }
+};
+
+async function fetchSingle(tid, forceApi, reqPanel, polling, popup) {
+  if (!tid) return alert("填 task_id");
+  // 接口选择：forceApi 显式优先（轮询/刷新/行内查询传记录存的 api）；否则用单任务查询框选的 currentFetchApi
+  const api = (forceApi === "openai" || forceApi === "arknative") ? forceApi : currentFetchApi;
+  const url = ep(api === "arknative" ? "arknativeFetch" : "openaiFetch").replace(/\/+$/, "") + "/" + enc(tid);
+  const r = await doRequest({ method: "GET", url, headers: { "Authorization": "Bearer " + getToken() }, reqPanel: reqPanel !== undefined ? reqPanel : $("lastReqResp"), polling });
+  renderSingle(r);
+  // 同步本地记录：仅 2xx 才更新（上游请求失败不覆盖本地结果，保留上次好状态）
+  if (r && !r._raw && r._status >= 200 && r._status < 300) {
+    const f = extractTaskFields(r);
+    if (f.id || f.status) {
+      const prev = findTask(tid) || {};
+      upsertTask({ id: tid, model: f.model || prev.model || "", status: f.status || prev.status || "unknown",
+        videoUrl: f.vurl || prev.videoUrl || "", label: prev.label || "", error: f.errMsg || "" });
+    }
+    // 单任务查询（popup=true）：成功且有视频则弹框预览，避免内联视频撑高卡片
+    if (popup && normalizeStatus(f.status) === "succeeded" && f.vurl) showVideoModal(f.vurl, f.model || "");
+  }
+  return r;
+}
+function renderSingle(r) {
+  const panel = $("singleTaskPanel");
+  if (!r || r._raw) { panel.innerHTML = ""; return; }
+  const f = extractTaskFields(r);
+  const canPreview = normalizeStatus(f.status) === "succeeded" && f.vurl;
+  // 不内联视频（避免撑高卡片顶下任务记录）；只给状态 + 预览按钮，视频走弹框
+  panel.innerHTML = `${statusBadge(f.status)}${canPreview ? ` <button class="sm" id="singlePreviewBtn">预览视频</button>` : ""}`;
+  if (canPreview) $("singlePreviewBtn").onclick = () => showVideoModal(f.vurl, f.model || "");
+}
+
+// 轮询单任务
+let pollSingleTimer = null;
+async function pollSingle(tid) {
+  clearInterval(pollSingleTimer);
+  const interval = Math.max(2, parseInt($("pollInterval").value) || 10);
+  const max = parseInt($("pollMax").value) || 60;
+  let n = 0;
+  flash(`轮询 ${tid} 每 ${interval}s × ${max} 次`);
+  pollSingleTimer = setInterval(async () => {
+    n++;
+    const r = await fetchSingle(tid, findTask(tid)?.api, undefined, true);
+    const st = normalizeStatus(r?.data?.status || r?.status);
+    if (isTerminal(st) || n >= max) { clearInterval(pollSingleTimer); flash(`轮询结束: ${st}`); }
+  }, interval * 1000);
+}
+
+// ===================== 任务记录（本地存储）=====================
+// 上游已不提供任务列表接口，改为本地保存每次提交/查询的请求记录；
+// 列表由本地记录渲染，"刷新状态"逐个调单任务 GET 同步最新状态。
+const TASKS_KEY = "seedanceUiTasks";
+const MAX_TASKS = 200;
+function loadTasks() { try { return JSON.parse(localStorage.getItem(TASKS_KEY) || "[]"); } catch { return []; } }
+function saveTasks(list) { localStorage.setItem(TASKS_KEY, JSON.stringify(list.slice(0, MAX_TASKS))); }
+function findTask(id) { return loadTasks().find(t => t.id === id); }
+function upsertTask(rec) {
+  const list = loadTasks();
+  const i = list.findIndex(t => t.id === rec.id);
+  const now = Date.now();
+  if (i >= 0) Object.assign(list[i], rec, { updatedAt: now });
+  else { list.unshift(Object.assign({ createdAt: now, updatedAt: now }, rec)); if (list.length > MAX_TASKS) list.length = MAX_TASKS; }
+  saveTasks(list);
+  renderLocalTasks();
+}
+function deleteTask(id) { saveTasks(loadTasks().filter(t => t.id !== id)); renderLocalTasks(); }
+function clearTasks() { saveTasks([]); renderLocalTasks(); }
+
+// 从上游响应抽取任务字段：兼容 ark-native（id/model/status/content.video_url）
+// 与 OpenAI 兼容（data.id/model/status/urls.video 等）两种形态
+function extractTaskFields(it) {
+  const id = it.id || it.data?.id || it.task_id || "";
+  const model = it.model || it.data?.model || "";
+  const status = it.status || it.data?.status || "";
+  // 视频地址：ark-native 响应 content.video_url(字符串) / OpenAI 路径 metadata.url(ConvertToOpenAIVideo) / 兜底
+  const vurl = it.content?.video_url || it.data?.content?.video_url
+    || it.metadata?.url || it.data?.metadata?.url
+    || it.data?.video_url || it.data?.url || it.url
+    || it.data?.video_generation?.url
+    || it.urls?.video || it.data?.urls?.video || "";
+  const errMsg = it.error?.message || it.data?.error?.message || it.Error?.Message || "";
+  return { id, model, status, vurl, errMsg };
+}
+
+// 视频预览弹框（任务记录预览 + 单任务查询结果复用）
+function showVideoModal(url, title) {
+  showModal(`<h2>视频预览${title ? " · " + escapeHtml(title) : ""}</h2>
+    <div style="margin-top:8px"><video src="${escapeHtml(url)}" controls autoplay style="width:100%;border-radius:6px"></video></div>
+    <div class="row" style="margin-top:10px"><button class="primary">复制视频URL</button>
+      <button onclick="hideModal()">关闭</button></div>`, () => copyText(url));
+}
+
+// 预览任务视频：有 videoUrl 直接放；没有就静默查一次再放
+async function previewTask(t) {
+  let url = t.videoUrl;
+  if (!url) {
+    const r = await fetchSingle(t.id, t.api || "auto", null);
+    url = extractTaskFields(r || {}).vurl;
+  }
+  if (!url) { flash("暂无视频（任务未成功或视频地址未就绪）"); return; }
+  showVideoModal(url, `${t.model || ""} ${t.label || ""}`.trim());
+}
+
+// 任务详情弹框：展示该记录的全部字段
+function showTaskDetail(t) {
+  const rows = [
+    ["ID", t.id], ["接口", t.api || ""], ["创建URL", t.url || ""], ["Model", t.model || ""],
+    ["Status", t.status || ""], ["Prompt", t.label || ""],
+    ["Video URL", t.videoUrl || ""], ["Error", t.error || ""],
+    ["Created", new Date(t.createdAt).toLocaleString()],
+    ["Updated", new Date(t.updatedAt).toLocaleString()],
+  ];
+  const rowsHtml = rows.map(([k, v]) => `<div class="row"><label style="min-width:90px">${k}</label><span class="small" style="word-break:break-all;font-family:var(--mono)">${escapeHtml(v || "—")}</span></div>`).join("");
+  showModal(`<h2>任务详情</h2>${rowsHtml}
+    <div class="row" style="margin-top:10px"><button class="primary">复制JSON</button>
+      <button onclick="hideModal()">关闭</button></div>`, () => copyText(JSON.stringify(t, null, 2)));
+}
+
+// 任务记录分页状态
+let localPageSize = 5;
+let localPage = 1;
+
+function renderLocalTasks() {
+  const cardList = $("taskCardList");
+  cardList.innerHTML = "";
+  const sf = $("localStatusFilter")?.value || "";
+  const kf = ($("localIdFilter")?.value || "").trim().toLowerCase();
+  const list = loadTasks()
+    .filter(t => !sf || normalizeStatus(t.status) === normalizeStatus(sf))
+    .filter(t => !kf || t.id.toLowerCase().includes(kf) || (t.label || "").toLowerCase().includes(kf))
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+  const total = list.length;
+  const pages = Math.max(1, Math.ceil(total / localPageSize));
+  if (localPage > pages) localPage = pages;
+  if (localPage < 1) localPage = 1;
+  const start = (localPage - 1) * localPageSize;
+  const pageItems = list.slice(start, start + localPageSize);
+  $("listInfo").textContent = total ? `${total} 条记录（本地）` : "无记录（提交任务后自动保存）";
+  const pInfo = $("localPageInfo");
+  if (pInfo) pInfo.textContent = total ? `第 ${localPage} / ${pages} 页` : "—";
+  const prev = $("localPrevBtn"), next = $("localNextBtn");
+  if (prev) prev.disabled = localPage <= 1;
+  if (next) next.disabled = total === 0 || localPage >= pages;
+  if (!total) return;
+  pageItems.forEach(t => {
+    const card = document.createElement("div");
+    const hasVideo = normalizeStatus(t.status) === "succeeded" && t.videoUrl;
+    card.className = "task-card" + (hasVideo ? " has-video" : "");
+    const head = `
+      <div class="task-card-head">
+        <div class="updated">${escapeHtml(new Date(t.updatedAt).toLocaleString())}</div>
+        <div class="task-card-main">
+          <span class="tid small">${escapeHtml(t.id)}</span>
+          ${statusBadge(t.status)}
+          <span class="badge b-other">${escapeHtml(t.api || "?")}</span>
+          <span class="muted small">${escapeHtml(t.model || "")}</span>
+        </div>
+      </div>`;
+    const labelHtml = t.label ? `<div class="tprompt muted small" title="${escapeHtml(t.label)}">${escapeHtml(t.label)}</div>` : "";
+    const ops = `
+      <div class="task-card-ops">
+        <button class="sm" data-act="detail">详情</button>
+        <button class="sm" data-act="preview">预览</button>
+        <button class="sm" data-act="query">查询</button>
+        <button class="sm" data-act="copy">复制ID</button>
+        <button class="sm danger" data-act="del">删</button>
+      </div>`;
+    if (hasVideo) {
+      card.innerHTML = `<div class="task-card-left">${head}${labelHtml}${ops}</div>
+        <div class="task-card-right"><video src="${escapeHtml(t.videoUrl)}" controls></video></div>`;
+    } else {
+      card.innerHTML = `${head}${labelHtml}${ops}`;
+    }
+    card.querySelector('[data-act="detail"]').onclick = () => showTaskDetail(t);
+    card.querySelector('[data-act="preview"]').onclick = () => previewTask(t);
+    card.querySelector('[data-act="query"]').onclick = () => { $("singleTaskId").value = t.id; fetchSingle(t.id, t.api); };
+    card.querySelector('[data-act="copy"]').onclick = () => copyText(t.id);
+    card.querySelector('[data-act="del"]').onclick = () => { if (confirm("删除本地记录 " + t.id + "？（不影响上游任务）")) deleteTask(t.id); };
+    cardList.appendChild(card);
+  });
+}
+
+// 刷新全部非终态记录：逐个调单任务 GET，并发受限；刷新时不刷"最近请求/响应"面板以免刷屏
+let refreshAbort = false;
+async function refreshAllStatuses(opts) {
+  const polling = !!opts?.polling;
+  const list = loadTasks().filter(t => !isTerminal(t.status));
+  if (!list.length) { flash("无待刷新任务（全部已终态）"); renderLocalTasks(); return; }
+  refreshAbort = false;
+  flash(`刷新 ${list.length} 个任务…`);
+  const CONCURRENCY = 4;
+  let idx = 0, done = 0;
+  const worker = async () => {
+    while (idx < list.length && !refreshAbort) {
+      const t = list[idx++];
+      try { await fetchSingle(t.id, t.api || "auto", null, polling); } catch {}
+      done++;
+      flash(`刷新中 ${done}/${list.length}`);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, list.length) }, worker));
+  renderLocalTasks();
+}
+
+$("listTasksBtn").onclick = () => refreshAllStatuses();
+$("clearTasksBtn").onclick = () => { if (confirm("清空全部本地任务记录？（不影响上游任务）")) { clearTasks(); localPage = 1; } };
+$("localStatusFilter").onchange = () => { localPage = 1; renderLocalTasks(); };
+$("localIdFilter").oninput = () => { localPage = 1; renderLocalTasks(); };
+$("localPageSize").onchange = (e) => { localPageSize = parseInt(e.target.value) || 5; localPage = 1; renderLocalTasks(); };
+$("localPrevBtn").onclick = () => { if (localPage > 1) { localPage--; renderLocalTasks(); } };
+$("localNextBtn").onclick = () => { localPage++; renderLocalTasks(); };
+let listPollTimer = null;
+$("pollListBtn").onclick = () => {
+  if (listPollTimer) { clearInterval(listPollTimer); listPollTimer = null; $("pollListBtn").textContent = "轮询刷新"; refreshAbort = true; return; }
+  $("pollListBtn").textContent = "停止轮询";
+  refreshAllStatuses({ polling: true });
+  listPollTimer = setInterval(() => refreshAllStatuses({ polling: true }), (Math.max(5, parseInt($("pollInterval").value) || 10)) * 1000);
+};
+
+// ===================== 请求记录（审计日志，本地）=====================
+const REQ_LOG_KEY = "seedanceUiReqLog";
+const MAX_REQ_LOG = 200;
+let logPolling = false;
+let reqLogRenderTimer = null;
+function loadReqLog() { try { return JSON.parse(localStorage.getItem(REQ_LOG_KEY) || "[]"); } catch { return []; } }
+function saveReqLog(list) {
+  try { localStorage.setItem(REQ_LOG_KEY, JSON.stringify(list)); }
+  catch { try { localStorage.setItem(REQ_LOG_KEY, JSON.stringify(list.slice(0, 50))); } catch {} }
+}
+function truncateBody(s, max = 16000) {
+  if (s && s.length > max) return s.slice(0, max) + `\n…[truncated ${s.length - max} chars]`;
+  return s;
+}
+function reqCategory(url) {
+  const eps = Object.assign({}, DEFAULT_ENDPOINTS, (getActiveProfile().endpoints || {}));
+  try { if (eps.arkCompat && url.includes(eps.arkCompat)) return "素材/" + (new URL(url).searchParams.get("Action") || "ark-compat"); } catch {}
+  if ([eps.openaiSubmit, eps.openaiFetch, eps.arknativeSubmit, eps.arknativeFetch, eps.arknativeDelete].some(p => p && url.includes(p))) return "视频";
+  return "其他";
+}
+// 每次 doRequest 落库一条；polling 请求在未开"含轮询"时跳过，避免刷屏冲掉关键记录
+function logReq(rec) {
+  if (rec.polling && !logPolling) return;
+  const { polling, ...rest } = rec;
+  rest.reqBody = truncateBody(rest.reqBody);
+  rest.respBody = truncateBody(rest.respBody);
+  const list = loadReqLog();
+  list.unshift(Object.assign({ ts: Date.now(), category: reqCategory(rest.url) }, rest));
+  if (list.length > MAX_REQ_LOG) list.length = MAX_REQ_LOG;
+  saveReqLog(list);
+  clearTimeout(reqLogRenderTimer);
+  reqLogRenderTimer = setTimeout(renderReqLog, 80);
+}
+function renderReqLog() {
+  const tbody = $("logTable")?.querySelector("tbody"); if (!tbody) return;
+  tbody.innerHTML = "";
+  const mf = $("logMethodFilter")?.value || "";
+  const sf = $("logStatusFilter")?.value || "";
+  const kf = ($("logKwFilter")?.value || "").trim().toLowerCase();
+  const all = loadReqLog();
+  const list = all.filter(r => {
+    if (mf && r.method !== mf) return false;
+    if (sf === "err") { if (r.status !== null && r.status !== undefined) return false; }
+    else if (sf) { const s = r.status || 0; if (sf === "2" && !(s >= 200 && s < 300)) return false; if (sf === "4" && !(s >= 400 && s < 500)) return false; if (sf === "5" && !(s >= 500)) return false; }
+    if (kf) { const hay = `${r.url||""} ${r.reqBody||""} ${r.respBody||""} ${r.errCode||""} ${r.error||""}`.toLowerCase(); if (!hay.includes(kf)) return false; }
+    return true;
+  });
+  const info = $("logInfo"); if (info) info.textContent = `${list.length} / ${all.length} 条`;
+  list.forEach(r => {
+    const stHtml = (r.status == null) ? `<span class="resp-status s5">ERR</span>`
+      : `<span class="resp-status ${r.status>=500?"s5":r.status>=400?"s4":r.status>=200?"s2":"sother"}">${r.status}</span>`;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td class="small muted">${escapeHtml(new Date(r.ts).toLocaleTimeString())}</td>
+      <td class="small"><span class="m">${escapeHtml(r.method)}</span></td>
+      <td>${stHtml}</td>
+      <td class="small muted">${r.durationMs ?? "-"}ms</td>
+      <td class="small">${escapeHtml(r.category || "")}</td>
+      <td class="small" style="font-family:var(--mono);max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeHtml(r.url||"")}">${escapeHtml(r.url||"")}</td>
+      <td><button class="sm" data-act="detail">详情</button></td>`;
+    tr.querySelector('[data-act="detail"]').onclick = () => renderReqDetail(r);
+    tbody.appendChild(tr);
+  });
+}
+function renderReqDetail(r) {
+  const panel = $("logDetail"); if (!panel) return;
+  $("logDetailLabel").textContent = r ? `· ${r.method} ${new Date(r.ts).toLocaleTimeString()}` : "";
+  if (!r) { panel.innerHTML = ""; panel.className = "muted small"; return; }
+  panel.className = "";
+  const stHtml = (r.status == null) ? `<span class="resp-status s5">网络错误</span>`
+    : `<span class="resp-status ${r.status>=500?"s5":r.status>=400?"s4":r.status>=200?"s2":"sother"}">HTTP ${r.status}</span>`;
+  const hdrStr = Object.entries(r.reqHeaders || {}).map(([k, v]) => `${k}: ${v}`).join("\n");
+  const top = `HTTP ${r.status ?? "ERR"}  ${r.durationMs ?? "-"}ms${r.errCode ? "  ⚠ " + r.errCode : ""}${r.error ? "  ⚠ " + r.error : ""}`;
+  panel.innerHTML = `<div class="row" style="margin-bottom:6px">
+      <button class="sm" id="rdCopyUrl">复制URL</button>
+      <button class="sm" id="rdCopyReq">复制请求</button>
+      <button class="sm" id="rdCopyResp">复制响应</button>
+      <span class="muted small" id="rdCopyInfo" style="margin-left:auto"></span>
+    </div>
+    <div class="req-panel">
+    <div class="req-line"><span class="m">${escapeHtml(r.method)}</span> <span class="u">${escapeHtml(r.url||"")}</span></div>
+    <div class="req-headers">${escapeHtml(hdrStr)}</div>
+    ${r.reqBody ? `<div class="req-body">${escapeHtml(prettyJson(r.reqBody))}</div>` : ""}
+    <div style="margin-top:8px">${stHtml}${r.errCode?` <span class="muted">⚠ ${escapeHtml(r.errCode)}</span>`:""}${r.error?` <span class="muted">⚠ ${escapeHtml(r.error)}</span>`:""} <span class="muted small">${r.durationMs ?? "-"}ms</span></div>
+    <div class="resp-body">${escapeHtml(prettyJson(r.respBody || ""))}</div></div>`;
+  const info = (msg) => { const e = $("rdCopyInfo"); if (e) { e.textContent = msg; setTimeout(() => { if (e) e.textContent = ""; }, 2000); } };
+  $("rdCopyUrl").onclick = async () => { await copyText(r.url || ""); info("已复制 URL"); };
+  $("rdCopyReq").onclick = async () => { await copyText(`${r.method} ${r.url || ""}\n${hdrStr}${r.reqBody ? "\n\n" + prettyJson(r.reqBody) : ""}`); info("已复制请求"); };
+  $("rdCopyResp").onclick = async () => { await copyText(`${top}\n\n${prettyJson(r.respBody || "")}`); info("已复制响应"); };
+}
+$("logPollingChk").onchange = (e) => { logPolling = e.target.checked; localStorage.setItem("seedanceUiReqLogPoll", logPolling ? "1" : "0"); };
+$("logMethodFilter").onchange = renderReqLog;
+$("logStatusFilter").onchange = renderReqLog;
+$("logKwFilter").oninput = renderReqLog;
+$("logClearBtn").onclick = () => { if (confirm("清空全部请求记录？")) { saveReqLog([]); renderReqLog(); $("logDetail").innerHTML = ""; $("logDetailLabel").textContent = ""; } };
+$("logExportBtn").onclick = () => { copyText(JSON.stringify(loadReqLog(), null, 2)); const info = $("logInfo"); if (info) info.textContent = "已复制全部 JSON"; };
+
+// ===================== 素材管理 Tab =====================
+let selectedGroupId = "";
+$("listGroupsBtn").onclick = listGroups;
+$("listAssetsBtn").onclick = listAssets;
+
+async function listGroups() {
+  const r = await arkCompat("ListAssetGroups", { PageNumber: 1, PageSize: 100 }, $("assetReqResp"));
+  const el = $("groupList"); el.innerHTML = "";
+  // 顶部"全部素材"项：不带 GroupIds 直接列全部素材
+  const all = document.createElement("div");
+  all.className = "grp-item" + (selectedGroupId === "" ? " sel" : "");
+  all.innerHTML = `<div class="nm"><span class="muted">📚 全部素材</span></div>
+    <div class="id muted">Filter.GroupIds 为空</div>`;
+  all.onclick = () => { selectedGroupId = ""; $("assetGrpLabel").textContent = "· 全部素材"; listGroups(); listAssets(); };
+  el.appendChild(all);
+  if (!r || !r.Result || !r.Result.Items) { return; }
+  r.Result.Items.forEach(g => {
+    const d = document.createElement("div");
+    d.className = "grp-item" + (g.Id === selectedGroupId ? " sel" : "");
+    d.innerHTML = `<div class="nm">${escapeHtml(g.Name)} <span class="badge ${g.GroupType === "AIGC" ? "active" : "b-other"}">${escapeHtml(g.GroupType || "")}</span>
+        <span class="grp-ops" style="float:right">
+          <button class="sm" data-act="edit" title="编辑">✎</button>
+          <button class="sm danger" data-act="del" title="删除">✕</button>
+        </span></div>
+      <div class="id">${escapeHtml(g.Id)}${g.Description ? " · " + escapeHtml(g.Description) : ""}</div>`;
+    d.onclick = () => { selectedGroupId = g.Id; $("assetGrpLabel").textContent = `· ${g.Name} (${g.Id})`; listGroups(); listAssets(); };
+    d.querySelector('[data-act="edit"]').onclick = (e) => { e.stopPropagation(); editGroup(g); };
+    d.querySelector('[data-act="del"]').onclick = (e) => { e.stopPropagation(); deleteGroup(g); };
+    el.appendChild(d);
+  });
+}
+
+// 编辑素材组（UpdateAssetGroup: Id/Name/Description；GroupType 创建后不可改）
+function editGroup(g) {
+  showModal(`
+  <h2>编辑素材组</h2>
+  <div class="row"><label>Id<span class="tip" data-tip="素材组 ID（upstream_group_id），不可改。" tabindex="0">?</span></label><input type="text" value="${escapeHtml(g.Id)}" disabled style="width:100%"></div>
+  <div class="row"><label>Name<span class="tip" data-tip="组名，上限 64 字符。" tabindex="0">?</span></label><input type="text" id="m_grpName" value="${escapeHtml(g.Name || "")}" style="width:100%"></div>
+  <div class="row"><label>GroupType<span class="tip" data-tip="AIGC(虚拟人像)/LivenessFace(真人素材)。创建后不可改。" tabindex="0">?</span></label><input type="text" value="${escapeHtml(g.GroupType || "")}" disabled></div>
+  <div class="row"><label>Description<span class="tip" data-tip="组描述，上限 300 字符。" tabindex="0">?</span></label><input type="text" id="m_grpDesc" value="${escapeHtml(g.Description || "")}" style="width:100%"></div>
+  <div class="row" style="margin-top:10px"><button class="primary" id="m_grpOk">保存</button>
+    <button onclick="hideModal()">取消</button></div>
+  `, async () => {
+    const r = await arkCompat("UpdateAssetGroup", {
+      Id: g.Id, Name: $("m_grpName").value, Description: $("m_grpDesc").value,
+    }, $("assetReqResp"));
+    if (r?.Result) { hideModal(); flash("组已更新: " + g.Id); listGroups(); }
+  });
+}
+
+// 删除素材组（DeleteAssetGroup: Id；删除组会批量删除组内素材）
+async function deleteGroup(g) {
+  if (!confirm(`确认删除素材组「${g.Name}」(${g.Id})？\n\n⚠ 删除组会同时删除组内所有素材，不可恢复。`)) return;
+  const r = await arkCompat("DeleteAssetGroup", { Id: g.Id }, $("assetReqResp"));
+  if (r?.Result) { flash("组已删除: " + g.Id); if (selectedGroupId === g.Id) { selectedGroupId = ""; $("assetGrpLabel").textContent = "· 全部素材"; } listGroups(); listAssets(); }
+}
+
+async function listAssets() {
+  const filter = {};
+  if (selectedGroupId) filter.GroupIds = [selectedGroupId];
+  const r = await arkCompat("ListAssets", { Filter: filter, PageNumber: 1, PageSize: 50 }, $("assetReqResp"));
+  const tbody = $("assetTable").querySelector("tbody"); tbody.innerHTML = "";
+  if (!r || !r.Result || !r.Result.Items) { $("assetInfo").textContent = "无素材"; return; }
+  $("assetInfo").textContent = `共 ${r.Result.TotalCount ?? r.Result.Items.length} 条`;
+  r.Result.Items.forEach(a => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${escapeHtml(a.Name || "")}</td>
+      <td>${escapeHtml(a.AssetType || "")}</td>
+      <td>${statusBadge(a.Status)}</td>
+      <td class="small" style="font-family:var(--mono)">${escapeHtml(a.Id || "")}</td>
+      <td class="opts">
+        <button class="sm" data-act="preview">预览</button>
+        <button class="sm" data-act="get">详情</button>
+        <button class="sm" data-act="asset">复制asset://</button>
+        <button class="sm danger" data-act="del">删除</button>
+      </td>`;
+    tr.querySelector('[data-act="preview"]').onclick = () => previewAsset(a);
+    tr.querySelector('[data-act="get"]').onclick = () => getAsset(a.Id);
+    tr.querySelector('[data-act="asset"]').onclick = async () => {
+      await copyText("asset://" + a.Id);
+      flash(`已复制 asset://${a.Id}（切到视频生成 Tab 粘贴到 Image 字段）`);
+    };
+    tr.querySelector('[data-act="del"]').onclick = async () => {
+      if (!confirm("删除素材 " + a.Id + "?")) return;
+      await arkCompat("DeleteAsset", { Id: a.Id }, $("assetReqResp"));
+      listAssets();
+    };
+    tbody.appendChild(tr);
+  });
+}
+
+// 预览素材：用签名 URL 按 AssetType 渲染。URL 来自 ListAssets/GetAsset 响应（12h 公开可访问）。
+function previewAsset(a) {
+  const url = a.URL || "";
+  const type = (a.AssetType || "").toLowerCase();
+  const panel = $("assetDetail");
+  let media = "";
+  if (!url) {
+    media = `<div class="muted">无 URL（Status=${escapeHtml(a.Status || "")}，可能仍在处理）</div>`;
+  } else if (type === "image") {
+    media = `<img src="${escapeHtml(url)}" style="max-width:100%;max-height:480px;border-radius:6px" onerror="this.outerHTML='<span class=&quot;muted&quot;>图片加载失败（URL 可能已过期或网络受限）</span>'">`;
+  } else if (type === "video") {
+    media = `<video src="${escapeHtml(url)}" controls style="max-width:100%;max-height:480px;border-radius:6px"></video>`;
+  } else if (type === "audio") {
+    media = `<audio src="${escapeHtml(url)}" controls style="width:100%"></audio>`;
+  } else {
+    media = `<a href="${escapeHtml(url)}" target="_blank">打开 URL</a>`;
+  }
+  panel.innerHTML = `<details open><summary>预览 ${escapeHtml(a.Name || "")} <span class="muted small">(${escapeHtml(a.Id || "")} · ${escapeHtml(a.AssetType || "")})</span></summary>
+    <div style="margin-top:8px">${media}</div></details>`;
+}
+
+async function getAsset(id) {
+  const r = await arkCompat("GetAsset", { Id: id }, $("assetReqResp"));
+  $("assetDetail").innerHTML = `<details open><summary>素材详情 ${escapeHtml(id)}</summary>
+    <pre class="resp-body">${escapeHtml(prettyJson(JSON.stringify(r?.Result || r)))}</pre></details>`;
+}
+
+// 建组 / 建素材 模态
+$("newGroupBtn").onclick = () => showModal(`
+  <h2>创建素材组</h2>
+  <div class="row"><label>Name<span class="tip" data-tip="组名，必填，上限 64 字符。" tabindex="0">?</span></label><input type="text" id="m_grpName" style="width:100%"></div>
+  <div class="row"><label>GroupType<span class="tip" data-tip="AIGC(虚拟人像)/LivenessFace(真人素材)。" tabindex="0">?</span></label>
+    <select id="m_grpType"><option>AIGC</option><option>LivenessFace</option></select></div>
+  <div class="row"><label>Description<span class="tip" data-tip="组描述，可选，上限 300 字符。" tabindex="0">?</span></label><input type="text" id="m_grpDesc" style="width:100%"></div>
+  <div class="row" style="margin-top:10px"><button class="primary" id="m_grpOk">创建</button>
+    <button onclick="hideModal()">取消</button></div>
+`, async () => {
+  const r = await arkCompat("CreateAssetGroup", {
+    Name: $("m_grpName").value, GroupType: $("m_grpType").value, Description: $("m_grpDesc").value,
+  }, $("assetReqResp"));
+  if (r?.Result?.Id) { hideModal(); flash("组已创建: " + r.Result.Id); listGroups(); }
+});
+
+$("newAssetBtn").onclick = () => showModal(`
+  <h2>创建素材</h2>
+  <div class="row"><label>GroupId<span class="tip" data-tip="所属素材组 ID。必填，须是已存在的组。" tabindex="0">?</span></label><input type="text" id="m_astGid" value="${escapeHtml(selectedGroupId)}" style="width:100%"></div>
+  <div class="row"><label>URL<span class="tip" data-tip="素材公共可访问 URL（仅 URL，不支持 Base64）。Image<30MB / Video<200MB / Audio<15MB，有时长/分辨率/帧率限制。" tabindex="0">?</span></label><input type="text" id="m_astUrl" style="width:100%" placeholder="https://.../image.png"></div>
+  <div class="row"><label>Name<span class="tip" data-tip="素材名，上限 64 字符，仅用于 ListAssets 模糊搜索，不参与模型推理。" tabindex="0">?</span></label><input type="text" id="m_astName" style="width:100%"></div>
+  <div class="row"><label>AssetType<span class="tip" data-tip="Image(jpeg/png/webp...)/Video(mp4/mov)/Audio(wav/mp3)。须与实际文件一致，否则 TypeMismatch。" tabindex="0">?</span></label>
+    <select id="m_astType"><option>Image</option><option>Video</option><option>Audio</option></select></div>
+  <div class="row" style="margin-top:10px"><button class="primary" id="m_astOk">创建</button>
+    <button onclick="hideModal()">取消</button></div>
+`, async () => {
+  const r = await arkCompat("CreateAsset", {
+    GroupId: $("m_astGid").value, URL: $("m_astUrl").value,
+    Name: $("m_astName").value, AssetType: $("m_astType").value,
+  }, $("assetReqResp"));
+  if (r?.Result?.Id) { hideModal(); flash("素材已创建: " + r.Result.Id); listAssets(); }
+});
+
+function showModal(html, onOk) {
+  $("modalCard").innerHTML = html;
+  $("modal").classList.remove("hidden");
+  const ok = $("modalCard").querySelector(".primary");
+  if (ok) ok.onclick = onOk;
+}
+function hideModal() { $("modalCard").innerHTML = ""; $("modalCard").style.width = ""; $("modalCard").style.maxHeight = ""; $("modalCard").style.overflow = ""; $("modal").classList.add("hidden"); }
+window.hideModal = hideModal; window.copyText = copyText;
+$("modal").onclick = (e) => { if (e.target === $("modal")) hideModal(); };
+
+// ===================== 鉴权切换 / 配置 / 导入 =====================
+document.querySelectorAll("#authSeg button").forEach(b => b.onclick = () => setAuthMode(b.dataset.auth));
+document.querySelectorAll("#fetchApiSeg button").forEach(b => b.onclick = () => setFetchApi(b.dataset.fetchapi));
+$("saveBtn").onclick = saveCfg;
+$("editCfgBtn").onclick = () => document.querySelector('nav button[data-tab="config"]').click();
+["baseUrl", "bearerToken", "ak"].forEach(id => { const el = $(id); if (el) el.oninput = renderHeaderCfg; });
+$("importBtn").onclick = () => {
+  const txt = prompt("粘贴 param.json 内容（或部分字段 JSON）：");
+  if (!txt) return;
+  try {
+    const j = JSON.parse(txt);
+    if (j.base_url) $("baseUrl").value = j.base_url;
+    if (j.bearer_token) $("bearerToken").value = j.bearer_token;
+    if (j.ak) $("ak").value = j.ak;
+    if (j.sk) $("sk").value = j.sk;
+    if (j.default_auth) setAuthMode(j.default_auth);
+    if (j.model) $("model").value = j.model;
+    saveCfg();
+    renderAllProfiles();
+    flashProfile("已导入到当前配置集");
+  } catch (e) { alert("JSON 解析失败: " + e.message); }
+};
+
+// ===================== 启动 =====================
+applyCfg();
+applyEndpointsToForm();
+$("epSaveBtn").onclick = () => {
+  const p = getActiveProfile();
+  const cfg = {};
+  for (const k of Object.keys(DEFAULT_ENDPOINTS)) cfg[k] = $("ep_" + k).value.trim();
+  p.endpoints = cfg;
+  writeProfile(p);
+  flashEp("已保存接口到「" + (p.name || "") + "」");
+};
+$("epResetBtn").onclick = () => { if (confirm("恢复当前配置集的接口地址为默认？")) { const p = getActiveProfile(); p.endpoints = { ...DEFAULT_ENDPOINTS }; writeProfile(p); applyEndpointsToForm(); flashEp("已恢复默认"); } };
+// 配置集管理：卡片点选切换，末尾 + 卡片新增，编辑弹框
+$("profileImportBtn").onclick = () => {
+  const txt = prompt("粘贴配置 JSON（name/remark/cfg/endpoints）：");
+  if (!txt) return;
+  try { importProfileJson(txt, true); flashProfile("已导入为新配置"); }
+  catch (e) { alert("JSON 解析失败: " + e.message); }
+};
+$("profileList").onclick = (e) => {
+  const card = e.target.closest(".profile-card");
+  if (!card) return;
+  if (card.dataset.add) { openProfileModal(null); return; }
+  const id = card.dataset.id;
+  const actBtn = e.target.closest('[data-act]');
+  if (actBtn) {
+    const act = actBtn.dataset.act;
+    if (act === "edit") openProfileModal(id);
+    else if (act === "del") delProfile(id);
+    else if (act === "export") exportProfile(id);
+    return;
+  }
+  setActiveProfile(id); flashProfile("已切换到「" + (getActiveProfile().name || "") + "」");
+};
+logPolling = localStorage.getItem("seedanceUiReqLogPoll") === "1";
+const _lp = $("logPollingChk"); if (_lp) _lp.checked = logPolling;
+renderLocalTasks();
+renderReqLog();
+renderAllProfiles();
+selfCheckSign();
+</script>
+</body>
+</html>
